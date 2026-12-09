@@ -11,14 +11,14 @@ test('da bilheteria à sala e de volta ao cartaz', async ({ page }) => {
   await expect(page.locator('#titulo-saguao')).toContainText('Anos 80');
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(8);
 
-  await page.getByRole('link', { name: /De Volta para o Futuro,?\s*1985/ }).click();
+  await page.getByRole('link', { name: /De Volta para o Futuro\W*1985/ }).click();
   await expect(page.locator('#titulo-filme')).toHaveText('De Volta para o Futuro');
   await expect(page.locator('[data-filme-ficha]')).toContainText('Robert Zemeckis');
   await expect(page.locator('[data-ingresso]')).toContainText('Fileira');
 
   await page.getByRole('link', { name: 'Acender as luzes' }).click();
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(8);
-  await expect(page.getByRole('link', { name: /De Volta para o Futuro,?\s*1985/ })).toBeFocused();
+  await expect(page.getByRole('link', { name: /De Volta para o Futuro\W*1985/ })).toBeFocused();
 });
 
 test('a tira de anos filtra os cartazes', async ({ page }) => {
@@ -40,11 +40,11 @@ test('filtro por gênero funciona sem chave', async ({ page }) => {
   await generos.getByRole('link', { name: 'Terror' }).click();
   await expect(page).toHaveURL(/genero\/terror/);
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: /O Iluminado,?\s*1980/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /O Iluminado\W*1980/ })).toBeVisible();
   await expect(generos.getByRole('link', { name: 'Terror' })).toHaveAttribute('aria-current', 'page');
 
   // O gênero vale junto com o ano e sobrevive à ida até a sala.
-  await page.getByRole('link', { name: /O Iluminado,?\s*1980/ }).click();
+  await page.getByRole('link', { name: /O Iluminado\W*1980/ }).click();
   await expect(page.locator('#titulo-filme')).toHaveText('O Iluminado');
   await page.getByRole('link', { name: 'Acender as luzes' }).click();
   await expect(page).toHaveURL(/decada\/80\/genero\/terror$/);
