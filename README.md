@@ -6,7 +6,7 @@
 
 Escolha uma década e veja os filmes que estavam em cartaz, como se você chegasse num cinema de rua: fachada com letreiro, bilheteria, saguão de cartazes e a sala escura onde o filme passa na tela.
 
-**Site:** https://odiegommelo.github.io/cine-cartaz/
+**Ver o site:** baixe o projeto e abra o `index.html` (veja [Rodar no seu computador](#rodar-no-seu-computador)). A publicação no GitHub Pages fica desligada; para ligar de novo, ative o Pages em Settings e rode o workflow "Publicar no GitHub Pages" na aba Actions.
 
 > [!IMPORTANT]
 > **Este é um projeto vibecodado.** O código, o visual e os testes foram escritos por IA (Claude, da Anthropic), a partir da ideia, das escolhas e da revisão do Diego. Os commits levam a coautoria da IA. O outro tipo de projeto do meu GitHub, escrito à mão, fica em repositórios separados.

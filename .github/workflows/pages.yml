@@ -1,8 +1,7 @@
 name: Publicar no GitHub Pages
 
+# Só publica quando alguém roda à mão (aba Actions → Run workflow).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
