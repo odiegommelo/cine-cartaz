@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cine Cartaz · Em cartaz por década</title>
+  <meta name="description" content="Escolha uma década e veja os filmes que estavam em cartaz, num cinema de rua feito de código. Projeto vibecodado.">
+  <meta name="theme-color" content="#2a060d">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/limelight-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/antonio-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/main.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body data-cena="fachada">
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <svg class="defs" aria-hidden="true" focusable="false">
+    <filter id="grao-filtro">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
+      <feColorMatrix type="saturate" values="0" />
+    </filter>
+    <symbol id="i-seta" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chave" viewBox="0 0 24 24"><circle cx="7.5" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.5 12H21M17.5 12v3.5M20.5 12v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-estrela" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill="currentColor"/></symbol>
+    <symbol id="i-luz" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="escuro" aria-hidden="true"></div>
+
+  <main id="conteudo" tabindex="-1">
+
+    <!-- FACHADA -->
+    <section class="cena fachada" id="fachada" aria-labelledby="titulo-cine">
+      <div class="predio">
+        <div class="coroa" aria-hidden="true">
+          <span class="coroa-degrau"></span><span class="coroa-degrau"></span><span class="coroa-degrau"></span>
+        </div>
+
+        <h1 class="luminoso" id="titulo-cine" aria-label="Cine Cartaz">
+          <span class="luminoso-palavra" aria-hidden="true"><span>C</span><span>I</span><span>N</span><span>E</span></span>
+          <span class="luminoso-palavra" aria-hidden="true"><span>C</span><span>A</span><span>R</span><span>T</span><span>A</span><span>Z</span></span>
+        </h1>
+
+        <div class="marquise">
+          <div class="marquise-lampadas" aria-hidden="true"></div>
+          <div class="placa" role="img" aria-label="Em cartaz: escolha sua década">
+            <p class="placa-linha" data-letreiro="EM CARTAZ"></p>
+            <p class="placa-linha placa-linha--grande" data-letreiro="ESCOLHA SUA DÉCADA"></p>
+          </div>
+        </div>
+
+        <div class="frente">
+          <aside class="vitrine vitrine--esq" aria-label="Horários">
+            <div class="vitrine-moldura">
+              <p class="vitrine-titulo">Sessões</p>
+              <ul class="horarios">
+                <li><span>Matinê</span><b>14h00</b></li>
+                <li><span>Vesperal</span><b>16h30</b></li>
+                <li><span>Soirée</span><b>19h00</b></li>
+                <li><span>Coruja</span><b>21h30</b></li>
+              </ul>
+              <p class="vitrine-rodape">Todos os dias</p>
+            </div>
+          </aside>
+
+          <div class="bilheteria">
+            <p class="bilheteria-placa">Bilheteria</p>
+            <div class="guiche">
+              <div class="guiche-vidro" aria-hidden="true">
+                <span class="guiche-grade"></span>
+                <span class="guiche-reflexo"></span>
+                <span class="guiche-bilhete">Escolha<br>um ingresso</span>
+              </div>
+              <div class="guiche-balcao">
+                <p class="guiche-instrucao" id="instrucao-ingresso">Puxe o ingresso da sua década</p>
+                <ul class="ingressos" aria-labelledby="instrucao-ingresso"></ul>
+              </div>
+            </div>
+          </div>
+
+          <aside class="vitrine vitrine--dir" aria-label="Aviso da casa">
+            <div class="vitrine-moldura vitrine-moldura--aviso">
+              <p class="vitrine-titulo">Aviso</p>
+              <p class="vitrine-texto">Cartazes e imagens reais chegam com a sua chave do TMDB. Sem ela, a casa exibe a sessão de demonstração.</p>
+              <button class="placa-latao" type="button" data-abrir-chave>
+                <svg aria-hidden="true"><use href="#i-chave"/></svg>
+                <span data-rotulo-chave>Usar minha chave</span>
+              </button>
+            </div>
+          </aside>
+        </div>
+      </div>
+      <div class="calcada" aria-hidden="true"></div>
+    </section>
+
+    <!-- SAGUÃO -->
+    <section class="cena saguao" id="saguao" aria-labelledby="titulo-saguao" hidden>
+      <header class="saguao-topo">
+        <a class="voltar" href="#/">
+          <svg aria-hidden="true"><use href="#i-seta"/></svg>
+          Bilheteria
+        </a>
+        <button class="placa-latao placa-latao--pequena" type="button" data-abrir-chave>
+          <svg aria-hidden="true"><use href="#i-chave"/></svg>
+          <span data-rotulo-chave>Usar minha chave</span>
+        </button>
+      </header>
+
+      <div class="quadro">
+        <div class="quadro-lampadas" aria-hidden="true"></div>
+        <h2 class="quadro-placa" id="titulo-saguao" tabindex="-1">
+          <span class="sr" data-titulo-texto></span>
+          <span class="quadro-linha" aria-hidden="true" data-titulo-letreiro></span>
+        </h2>
+        <p class="quadro-lema" data-lema></p>
+      </div>
+
+      <nav class="tira" aria-label="Filtrar por ano">
+        <ol class="tira-quadros" data-anos></ol>
+      </nav>
+
+      <p class="aviso-demo" data-aviso-demo hidden>
+        <span>Sessão de demonstração: cartazes desenhados pela casa, sem imagens reais.</span>
+        <button class="link-latao" type="button" data-abrir-chave>Usar minha chave do TMDB</button>
+      </p>
+
+      <div class="estado" data-estado role="status" aria-live="polite"></div>
+
+      <ol class="parede" data-cartazes aria-label="Filmes em cartaz"></ol>
+
+      <div class="mais-wrap">
+        <button class="botao-sessao" type="button" data-mais hidden>Mais sessões</button>
+      </div>
+
+      <div class="carpete" aria-hidden="true"></div>
+    </section>
+
+    <!-- SALA -->
+    <section class="cena sala" id="sala" aria-labelledby="titulo-filme" hidden>
+      <div class="feixe" aria-hidden="true"><span class="poeira"></span></div>
+
+      <div class="palco">
+        <div class="sanefa" aria-hidden="true"></div>
+        <div class="tela" data-tela>
+          <div class="tela-imagens" data-tela-imagens></div>
+          <div class="tela-grao" aria-hidden="true"></div>
+          <div class="tela-vinheta" aria-hidden="true"></div>
+          <div class="cortina cortina--esq" aria-hidden="true"></div>
+          <div class="cortina cortina--dir" aria-hidden="true"></div>
+        </div>
+        <div class="boca-palco" aria-hidden="true"></div>
+      </div>
+
+      <article class="programa" data-programa>
+        <div class="programa-folha">
+          <p class="programa-cabeca">
+            <span>Cine Cartaz apresenta</span>
+            <span data-programa-decada></span>
+          </p>
+          <h2 class="programa-titulo" id="titulo-filme" tabindex="-1" data-filme-titulo></h2>
+          <p class="programa-original" data-filme-original></p>
+          <ul class="programa-meta" data-filme-meta></ul>
+          <p class="programa-frase" data-filme-frase></p>
+          <p class="programa-sinopse" data-filme-sinopse></p>
+          <dl class="programa-ficha" data-filme-ficha></dl>
+          <div class="programa-fotos" data-filme-fotos></div>
+        </div>
+
+        <div class="programa-lado">
+          <div class="ingresso-grande" data-ingresso></div>
+          <a class="botao-luzes" href="#/" data-acender>
+            <svg aria-hidden="true"><use href="#i-luz"/></svg>
+            Acender as luzes
+          </a>
+        </div>
+      </article>
+
+      <div class="poltronas" aria-hidden="true"></div>
+    </section>
+  </main>
+
+  <footer class="creditos">
+    <p class="creditos-vibe">
+      <b>Projeto vibecodado.</b> Código escrito com IA (Claude) a partir das ideias e da revisão de Diego.
+      <a href="https://github.com/odiegommelo/cine-cartaz">Ver o código no GitHub</a>
+    </p>
+    <p class="creditos-tmdb">
+      <a href="https://www.themoviedb.org/" class="tmdb-logo" aria-label="The Movie Database (TMDB)">
+        <img src="https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg" alt="TMDB" width="92" height="12" loading="lazy">
+      </a>
+      <span>Dados e imagens do TMDB. <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></span>
+    </p>
+  </footer>
+
+  <dialog class="chave" id="chave" aria-labelledby="chave-titulo">
+    <form method="dialog" class="chave-form" data-chave-form novalidate>
+      <button class="chave-fechar" type="button" data-fechar-chave aria-label="Fechar">
+        <svg aria-hidden="true"><use href="#i-fechar"/></svg>
+      </button>
+      <p class="chave-cabeca">Cabine de projeção</p>
+      <h2 class="chave-titulo" id="chave-titulo">Sua chave do TMDB</h2>
+      <p>Com uma chave gratuita do TMDB, o projetor mostra os filmes mais vistos de cada época, com cartazes e imagens reais.</p>
+      <ol class="chave-passos">
+        <li>Crie uma conta em <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a>.</li>
+        <li>Em <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Configurações › API</a>, copie a <b>chave da API</b> ou o <b>token de leitura</b>.</li>
+        <li>Cole aqui embaixo.</li>
+      </ol>
+      <label class="chave-rotulo" for="chave-campo">Chave ou token</label>
+      <input class="chave-campo" id="chave-campo" name="chave" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="32 caracteres ou token que começa com eyJ" aria-describedby="chave-nota chave-erro">
+      <p class="chave-erro" id="chave-erro" data-chave-erro role="alert"></p>
+      <p class="chave-nota" id="chave-nota">A chave fica guardada só neste navegador e nunca vai para o código do site.</p>
+      <div class="chave-acoes">
+        <button class="botao-sessao" type="submit" data-salvar-chave>Ligar o projetor</button>
+        <button class="link-latao" type="button" data-esquecer-chave hidden>Esquecer minha chave</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
