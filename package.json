@@ -1,0 +1,12 @@
+{
+  "name": "cine-cartaz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Escolha uma década e veja os filmes que estavam em cartaz. Projeto vibecodado.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080"
+  },
+  "license": "MIT"
+}
