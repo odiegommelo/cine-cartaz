@@ -166,16 +166,18 @@ function montarFachada() {
   const lista = $('.ingressos');
   lista.replaceChildren(...DECADES.map((d, i) => {
     const numero = d.id === '00' ? '00' : d.id;
+    // Sem aria-label: o nome do link é o próprio texto visível ("anos 80, 1980–1989"),
+    // como pede a WCAG 2.5.3. Número de série e lema são enfeite.
     const link = el('a', {
       class: 'ingresso',
       href: buildHash({ decade: d.id }),
       style: `--i:${i}`,
-      'aria-label': `${d.label}, de ${d.start} a ${d.end}`,
     },
-    el('span', { class: 'ingresso-topo', text: 'Entrada' }),
-    el('span', { class: 'ingresso-decada' }, el('small', { text: 'anos' }), el('b', { text: numero })),
+    el('span', { class: 'ingresso-topo', text: 'Entrada', 'aria-hidden': 'true' }),
+    el('span', { class: 'ingresso-decada' }, el('small', { text: 'anos' }), ' ', el('b', { text: numero })),
+    el('span', { class: 'sr', text: ', ' }),
     el('span', { class: 'ingresso-anos', text: `${d.start}–${d.end}` }),
-    el('span', { class: 'ingresso-canhoto' },
+    el('span', { class: 'ingresso-canhoto', 'aria-hidden': 'true' },
       `Nº ${String(d.start * 7).padStart(6, '0')}`,
       el('span', { class: 'ingresso-lema', text: d.motto })));
     link.addEventListener('click', rasgarIngresso);
@@ -345,10 +347,12 @@ function cartazItem(filme, decada, i, filtro = {}) {
   }
   const ano = filme.year ? String(filme.year) : 's/ data';
   return el('li', { style: `--i:${i % 20}` },
-    el('a', { class: 'cartaz', href, 'data-filme-id': filme.id, 'aria-label': `${filme.title}, ${ano}` },
+    // O nome do link vem da plaqueta visível ("Título, ano"), sem aria-label à parte.
+    el('a', { class: 'cartaz', href, 'data-filme-id': filme.id },
       el('div', { class: 'moldura' }, vidro),
-      el('div', { class: 'plaqueta', 'aria-hidden': 'true' },
+      el('div', { class: 'plaqueta' },
         el('span', { class: 'plaqueta-titulo', text: filme.title }),
+        el('span', { class: 'sr', text: ', ' }),
         el('span', { class: 'plaqueta-ano', text: ano }))));
 }
 

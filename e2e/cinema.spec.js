@@ -6,19 +6,19 @@ test('da bilheteria à sala e de volta ao cartaz', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Cine Cartaz' })).toBeVisible();
   await expect(page.locator('.ingresso')).toHaveCount(5);
 
-  await page.getByRole('link', { name: /Anos 80/ }).click();
+  await page.getByRole('link', { name: /anos 80/i }).click();
   await expect(page).toHaveURL(/#\/decada\/80$/);
   await expect(page.locator('#titulo-saguao')).toContainText('Anos 80');
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(8);
 
-  await page.getByRole('link', { name: 'De Volta para o Futuro, 1985' }).click();
+  await page.getByRole('link', { name: /De Volta para o Futuro,?\s*1985/ }).click();
   await expect(page.locator('#titulo-filme')).toHaveText('De Volta para o Futuro');
   await expect(page.locator('[data-filme-ficha]')).toContainText('Robert Zemeckis');
   await expect(page.locator('[data-ingresso]')).toContainText('Fileira');
 
   await page.getByRole('link', { name: 'Acender as luzes' }).click();
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(8);
-  await expect(page.getByRole('link', { name: 'De Volta para o Futuro, 1985' })).toBeFocused();
+  await expect(page.getByRole('link', { name: /De Volta para o Futuro,?\s*1985/ })).toBeFocused();
 });
 
 test('a tira de anos filtra os cartazes', async ({ page }) => {
@@ -27,8 +27,8 @@ test('a tira de anos filtra os cartazes', async ({ page }) => {
   await expect(page).toHaveURL(/ano\/1994/);
   const cartazes = page.locator('[data-cartazes] .cartaz');
   await expect(cartazes).toHaveCount(3);
-  for (const rotulo of await cartazes.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))) {
-    expect(rotulo).toMatch(/1994$/);
+  for (const ano of await cartazes.locator('.plaqueta-ano').allTextContents()) {
+    expect(ano).toBe('1994');
   }
 });
 
@@ -40,11 +40,11 @@ test('filtro por gênero funciona sem chave', async ({ page }) => {
   await generos.getByRole('link', { name: 'Terror' }).click();
   await expect(page).toHaveURL(/genero\/terror/);
   await expect(page.locator('[data-cartazes] .cartaz')).toHaveCount(1);
-  await expect(page.getByRole('link', { name: 'O Iluminado, 1980' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /O Iluminado,?\s*1980/ })).toBeVisible();
   await expect(generos.getByRole('link', { name: 'Terror' })).toHaveAttribute('aria-current', 'page');
 
   // O gênero vale junto com o ano e sobrevive à ida até a sala.
-  await page.getByRole('link', { name: 'O Iluminado, 1980' }).click();
+  await page.getByRole('link', { name: /O Iluminado,?\s*1980/ }).click();
   await expect(page.locator('#titulo-filme')).toHaveText('O Iluminado');
   await page.getByRole('link', { name: 'Acender as luzes' }).click();
   await expect(page).toHaveURL(/decada\/80\/genero\/terror$/);
