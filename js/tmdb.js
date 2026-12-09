@@ -2,6 +2,7 @@
 // A chave é do visitante e nunca fica no código: veja README.
 
 import { dateRange } from './decades.js';
+import { getGenero } from './generos.js';
 
 export const API_BASE = 'https://api.themoviedb.org/3';
 export const IMAGE_BASE = 'https://image.tmdb.org/t/p/';
@@ -45,9 +46,9 @@ export function authHeaders(key) {
  * Filmes mais conhecidos da época: ordena por número de votos, que reflete
  * quanta gente viu o filme, e corta títulos muito obscuros.
  */
-export function discoverParams(decade, { year = null, page = 1, language = 'pt-BR' } = {}) {
+export function discoverParams(decade, { year = null, page = 1, language = 'pt-BR', genre = null } = {}) {
   const { from, to } = dateRange(decade, year);
-  return {
+  const params = {
     sort_by: 'vote_count.desc',
     'primary_release_date.gte': from,
     'primary_release_date.lte': to,
@@ -57,6 +58,9 @@ export function discoverParams(decade, { year = null, page = 1, language = 'pt-B
     language,
     page,
   };
+  const genero = getGenero(genre);
+  if (genero) params.with_genres = genero.tmdb;
+  return params;
 }
 
 export function imageUrl(path, size = 'w500') {
@@ -100,6 +104,48 @@ export function mapDetails(raw) {
     director: director?.name ?? null,
     cast: (raw.credits?.cast ?? []).slice(0, 4).map((p) => p.name),
     backdrops,
+    trailer: pickTrailer(raw.videos?.results),
+    ondeAssistir: mapProviders(raw['watch/providers']),
+  };
+}
+
+const IDIOMA_TRAILER = { pt: 0, en: 1 };
+
+/**
+ * Melhor trailer do YouTube: trailer antes de teaser, oficial antes de não
+ * oficial, português antes de inglês. Só a chave do vídeo sai daqui.
+ */
+export function pickTrailer(videos) {
+  const candidatos = (videos ?? []).filter((v) => v?.site === 'YouTube'
+    && /^[\w-]{6,20}$/.test(String(v.key ?? ''))
+    && (v.type === 'Trailer' || v.type === 'Teaser'));
+  if (!candidatos.length) return null;
+  const peso = (v) => (v.type === 'Trailer' ? 0 : 100)
+    + (v.official ? 0 : 10)
+    + (IDIOMA_TRAILER[v.iso_639_1] ?? 2);
+  const melhor = [...candidatos].sort((a, b) => peso(a) - peso(b))[0];
+  return { key: melhor.key, name: String(melhor.name ?? 'Trailer'), lang: melhor.iso_639_1 ?? null };
+}
+
+/**
+ * Onde assistir no Brasil, pelos dados da JustWatch que o TMDB repassa.
+ * null = sem dados para o país; listas vazias = nenhum serviço oferece agora.
+ */
+export function mapProviders(raw, pais = 'BR') {
+  const dados = raw?.results?.[pais];
+  if (!dados) return null;
+  const nomes = (lista) => [...new Set((lista ?? [])
+    .slice()
+    .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99))
+    .map((p) => String(p.provider_name ?? '').trim())
+    .filter(Boolean))];
+  const link = /^https:\/\/www\.themoviedb\.org\/movie\/[\w-]+\/watch(\?[\w=&%-]*)?$/.test(String(dados.link ?? '')) ? dados.link : null;
+  return {
+    link,
+    assinatura: nomes(dados.flatrate),
+    gratis: nomes([...(dados.free ?? []), ...(dados.ads ?? [])]),
+    aluguel: nomes(dados.rent),
+    compra: nomes(dados.buy),
   };
 }
 
@@ -139,8 +185,8 @@ export function createClient({ key, fetchImpl = globalThis.fetch, cache = new Ma
       return true;
     },
 
-    async discover(decade, { year = null, page = 1 } = {}) {
-      const data = await request('/discover/movie', discoverParams(decade, { year, page }));
+    async discover(decade, { year = null, page = 1, genre = null } = {}) {
+      const data = await request('/discover/movie', discoverParams(decade, { year, page, genre }));
       return {
         page: data.page ?? page,
         totalPages: Math.min(data.total_pages ?? 1, 500),
@@ -151,8 +197,9 @@ export function createClient({ key, fetchImpl = globalThis.fetch, cache = new Ma
     async details(id) {
       const raw = await request(`/movie/${encodeURIComponent(id)}`, {
         language: 'pt-BR',
-        append_to_response: 'images,credits',
+        append_to_response: 'images,credits,videos,watch/providers',
         include_image_language: 'pt,en,null',
+        include_video_language: 'pt,en,null',
       });
       const movie = mapDetails(raw);
       if (!movie.overview) {

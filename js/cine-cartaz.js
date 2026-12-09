@@ -79,33 +79,209 @@
     };
   }
 
+  /** Id da década de um ano (1984 → '80'), ou null fora do período do cinema. */
+  function decadaDoAno(ano) {
+    const n = Number(ano);
+    return DECADES.find((d) => n >= d.start && n <= d.end)?.id ?? null;
+  }
+
+  // ---- generos.js ----
+  // Gêneros do filtro do saguão. Cada um sabe o id no TMDB e os nomes usados
+  // no catálogo de demonstração, para o filtro valer com e sem chave.
+
+  const GENEROS = [
+    { slug: 'acao', nome: 'Ação', tmdb: 28 },
+    { slug: 'aventura', nome: 'Aventura', tmdb: 12 },
+    { slug: 'animacao', nome: 'Animação', tmdb: 16 },
+    { slug: 'comedia', nome: 'Comédia', tmdb: 35 },
+    { slug: 'crime', nome: 'Crime', tmdb: 80, nomesDemo: ['Crime', 'Noir'] },
+    { slug: 'drama', nome: 'Drama', tmdb: 18 },
+    { slug: 'familia', nome: 'Família', tmdb: 10751 },
+    { slug: 'fantasia', nome: 'Fantasia', tmdb: 14 },
+    { slug: 'ficcao', nome: 'Ficção científica', tmdb: 878 },
+    { slug: 'musica', nome: 'Música', tmdb: 10402, nomesDemo: ['Musical', 'Música'] },
+    { slug: 'romance', nome: 'Romance', tmdb: 10749 },
+    { slug: 'suspense', nome: 'Suspense', tmdb: 53 },
+    { slug: 'terror', nome: 'Terror', tmdb: 27 },
+    { slug: 'guerra', nome: 'Guerra', tmdb: 10752 },
+    { slug: 'faroeste', nome: 'Faroeste', tmdb: 37 },
+  ];
+
+  function getGenero(slug) {
+    return GENEROS.find((g) => g.slug === slug) ?? null;
+  }
+
+  function nomesDoGenero(genero) {
+    return genero.nomesDemo ?? [genero.nome];
+  }
+
+  /** Filmes do catálogo de demonstração que pertencem ao gênero. */
+  function filtrarPorGenero(filmes, slug) {
+    const genero = getGenero(slug);
+    if (!genero) return filmes;
+    const nomes = nomesDoGenero(genero);
+    return filmes.filter((filme) => (filme.genres ?? []).some((n) => nomes.includes(n)));
+  }
+
+  /** Gêneros que têm pelo menos um filme na lista (para não oferecer filtro vazio). */
+  function generosPresentes(filmes) {
+    return GENEROS.filter((g) => filtrarPorGenero(filmes, g.slug).length > 0);
+  }
+
+  // ---- fileira.js ----
+  // Minha fileira: filmes guardados no navegador e a maratona montada com eles.
+  // Também o sorteio da bilheteria. Nada aqui toca o DOM, para dar para testar.
+
+  const FILEIRA_CHAVE = 'cinecartaz.fileira';
+  const FILEIRA_MAX = 12;
+  const DURACAO_PADRAO = 110; // minutos, quando o filme não informa
+  const ID_VALIDO = /^[\w-]{1,40}$/;
+
+  /** Só o necessário para listar o filme e montar a maratona. */
+  function resumoFilme(filme, decada) {
+    return {
+      id: String(filme.id),
+      title: String(filme.title ?? 'Sem título'),
+      year: filme.year ?? null,
+      decade: decada ?? filme.decade ?? null,
+      runtime: filme.runtime ?? null,
+    };
+  }
+
+  function lerFileira(storage) {
+    try {
+      const lista = JSON.parse(storage?.getItem(FILEIRA_CHAVE) ?? '[]');
+      if (!Array.isArray(lista)) return [];
+      return lista
+        .filter((f) => f && ID_VALIDO.test(String(f.id)) && typeof f.title === 'string')
+        .slice(0, FILEIRA_MAX);
+    } catch {
+      return [];
+    }
+  }
+
+  function salvarFileira(storage, lista) {
+    try {
+      storage?.setItem(FILEIRA_CHAVE, JSON.stringify(lista.slice(0, FILEIRA_MAX)));
+      return true;
+    } catch {
+      return false; // navegador sem armazenamento: vale só nesta visita
+    }
+  }
+
+  function naFileira(lista, id) {
+    return lista.some((f) => f.id === String(id));
+  }
+
+  /** Guarda ou tira o filme. Devolve uma lista nova; a fileira tem lugar para 12. */
+  function alternarNaFileira(lista, resumo) {
+    if (naFileira(lista, resumo.id)) return lista.filter((f) => f.id !== resumo.id);
+    if (lista.length >= FILEIRA_MAX) return lista;
+    return [...lista, resumo];
+  }
+
+  function removerDaFileira(lista, id) {
+    return lista.filter((f) => f.id !== String(id));
+  }
+
+  /** 19h05, 00h40: o relógio dá a volta depois da meia-noite. */
+  function formatarHora(minutos) {
+    const m = ((Math.round(minutos) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}h${String(m % 60).padStart(2, '0')}`;
+  }
+
+  function formatarDuracao(minutos) {
+    const h = Math.floor(minutos / 60);
+    const m = minutos % 60;
+    if (!h) return `${m} min`;
+    return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
+  }
+
+  /**
+   * Sessões em sequência, com intervalo entre um filme e outro.
+   * Começa às 19h por padrão, como uma soirée.
+   */
+  function programarMaratona(filmes, { inicio = 19 * 60, intervalo = 15 } = {}) {
+    let relogio = inicio;
+    const sessoes = filmes.map((filme) => {
+      const duracao = filme.runtime || DURACAO_PADRAO;
+      const sessao = {
+        ...filme,
+        duracao,
+        estimada: !filme.runtime,
+        comeca: formatarHora(relogio),
+        termina: formatarHora(relogio + duracao),
+      };
+      relogio += duracao + intervalo;
+      return sessao;
+    });
+    const fim = sessoes.length ? relogio - intervalo : inicio;
+    return {
+      sessoes,
+      totalMinutos: fim - inicio,
+      comeca: formatarHora(inicio),
+      termina: formatarHora(fim),
+      viraNoite: fim >= 1440,
+    };
+  }
+
+  function hashMaratona(ids) {
+    const validos = ids.map(String).filter((id) => ID_VALIDO.test(id)).slice(0, FILEIRA_MAX);
+    return validos.length ? `#/maratona/${validos.join(',')}` : '#/fileira';
+  }
+
+  /** Um item ao acaso; rng é injetável para os testes. */
+  function sortear(lista, rng = Math.random) {
+    if (!lista?.length) return null;
+    const i = Math.min(lista.length - 1, Math.floor(rng() * lista.length));
+    return lista[i];
+  }
+
   // ---- routes.js ----
-  // Rotas por hash: #/ · #/decada/80 · #/decada/80/ano/1984 · #/decada/80/filme/603
+  // Rotas por hash:
+  // #/ · #/decada/80 · #/decada/80/ano/1984 · #/decada/80/genero/terror
+  // #/decada/80/filme/603 · #/fileira · #/maratona/603,demo-80-1
+
+
 
 
 
   function parseRoute(hash) {
     const clean = String(hash ?? '').replace(/^#\/?/, '').replace(/\/+$/, '');
     if (!clean) return { view: 'fachada' };
-    const parts = clean.split('/').map(decodeURIComponent);
+    let parts;
+    try {
+      parts = clean.split('/').map(decodeURIComponent);
+    } catch {
+      return { view: 'fachada' };
+    }
+
+    if (parts[0] === 'fileira' && parts.length === 1) return { view: 'fileira' };
+    if (parts[0] === 'maratona' && parts.length === 2) {
+      const ids = [...new Set(parts[1].split(','))].filter((id) => ID_VALIDO.test(id)).slice(0, FILEIRA_MAX);
+      return ids.length ? { view: 'maratona', ids } : { view: 'fileira' };
+    }
+
     if (parts[0] !== 'decada' || !getDecade(parts[1])) return { view: 'fachada' };
 
-    const route = { view: 'saguao', decade: parts[1], year: null, movie: null };
+    const route = { view: 'saguao', decade: parts[1], year: null, genre: null, movie: null };
     for (let i = 2; i < parts.length; i += 2) {
       const key = parts[i];
       const value = parts[i + 1];
       if (value == null) break;
       if (key === 'ano' && /^\d{4}$/.test(value)) route.year = Number(value);
-      if (key === 'filme' && /^[\w-]+$/.test(value)) route.movie = value;
+      if (key === 'genero' && getGenero(value)) route.genre = value;
+      if (key === 'filme' && ID_VALIDO.test(value)) route.movie = value;
     }
     if (route.movie) route.view = 'sala';
     return route;
   }
 
-  function buildHash({ decade, year = null, movie = null } = {}) {
+  function buildHash({ decade, year = null, genre = null, movie = null } = {}) {
     if (!decade) return '#/';
     let hash = `#/decada/${decade}`;
     if (year) hash += `/ano/${year}`;
+    if (genre) hash += `/genero/${genre}`;
     if (movie) hash += `/filme/${encodeURIComponent(movie)}`;
     return hash;
   }
@@ -113,6 +289,7 @@
   // ---- tmdb.js ----
   // Cliente mínimo da API do TMDB (The Movie Database).
   // A chave é do visitante e nunca fica no código: veja README.
+
 
 
 
@@ -158,9 +335,9 @@
    * Filmes mais conhecidos da época: ordena por número de votos, que reflete
    * quanta gente viu o filme, e corta títulos muito obscuros.
    */
-  function discoverParams(decade, { year = null, page = 1, language = 'pt-BR' } = {}) {
+  function discoverParams(decade, { year = null, page = 1, language = 'pt-BR', genre = null } = {}) {
     const { from, to } = dateRange(decade, year);
-    return {
+    const params = {
       sort_by: 'vote_count.desc',
       'primary_release_date.gte': from,
       'primary_release_date.lte': to,
@@ -170,6 +347,9 @@
       language,
       page,
     };
+    const genero = getGenero(genre);
+    if (genero) params.with_genres = genero.tmdb;
+    return params;
   }
 
   function imageUrl(path, size = 'w500') {
@@ -213,6 +393,48 @@
       director: director?.name ?? null,
       cast: (raw.credits?.cast ?? []).slice(0, 4).map((p) => p.name),
       backdrops,
+      trailer: pickTrailer(raw.videos?.results),
+      ondeAssistir: mapProviders(raw['watch/providers']),
+    };
+  }
+
+  const IDIOMA_TRAILER = { pt: 0, en: 1 };
+
+  /**
+   * Melhor trailer do YouTube: trailer antes de teaser, oficial antes de não
+   * oficial, português antes de inglês. Só a chave do vídeo sai daqui.
+   */
+  function pickTrailer(videos) {
+    const candidatos = (videos ?? []).filter((v) => v?.site === 'YouTube'
+      && /^[\w-]{6,20}$/.test(String(v.key ?? ''))
+      && (v.type === 'Trailer' || v.type === 'Teaser'));
+    if (!candidatos.length) return null;
+    const peso = (v) => (v.type === 'Trailer' ? 0 : 100)
+      + (v.official ? 0 : 10)
+      + (IDIOMA_TRAILER[v.iso_639_1] ?? 2);
+    const melhor = [...candidatos].sort((a, b) => peso(a) - peso(b))[0];
+    return { key: melhor.key, name: String(melhor.name ?? 'Trailer'), lang: melhor.iso_639_1 ?? null };
+  }
+
+  /**
+   * Onde assistir no Brasil, pelos dados da JustWatch que o TMDB repassa.
+   * null = sem dados para o país; listas vazias = nenhum serviço oferece agora.
+   */
+  function mapProviders(raw, pais = 'BR') {
+    const dados = raw?.results?.[pais];
+    if (!dados) return null;
+    const nomes = (lista) => [...new Set((lista ?? [])
+      .slice()
+      .sort((a, b) => (a.display_priority ?? 99) - (b.display_priority ?? 99))
+      .map((p) => String(p.provider_name ?? '').trim())
+      .filter(Boolean))];
+    const link = /^https:\/\/www\.themoviedb\.org\/movie\/[\w-]+\/watch(\?[\w=&%-]*)?$/.test(String(dados.link ?? '')) ? dados.link : null;
+    return {
+      link,
+      assinatura: nomes(dados.flatrate),
+      gratis: nomes([...(dados.free ?? []), ...(dados.ads ?? [])]),
+      aluguel: nomes(dados.rent),
+      compra: nomes(dados.buy),
     };
   }
 
@@ -252,8 +474,8 @@
         return true;
       },
 
-      async discover(decade, { year = null, page = 1 } = {}) {
-        const data = await request('/discover/movie', discoverParams(decade, { year, page }));
+      async discover(decade, { year = null, page = 1, genre = null } = {}) {
+        const data = await request('/discover/movie', discoverParams(decade, { year, page, genre }));
         return {
           page: data.page ?? page,
           totalPages: Math.min(data.total_pages ?? 1, 500),
@@ -264,8 +486,9 @@
       async details(id) {
         const raw = await request(`/movie/${encodeURIComponent(id)}`, {
           language: 'pt-BR',
-          append_to_response: 'images,credits',
+          append_to_response: 'images,credits,videos,watch/providers',
           include_image_language: 'pt,en,null',
+          include_video_language: 'pt,en,null',
         });
         const movie = mapDetails(raw);
         if (!movie.overview) {
@@ -404,6 +627,8 @@
 
 
 
+
+
   const KEY_STORAGE = 'cinecartaz.tmdb';
   const reduzMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -414,6 +639,7 @@
     fachada: $('#fachada'),
     saguao: $('#saguao'),
     sala: $('#sala'),
+    fileira: $('#fileira'),
   };
 
   const estado = {
@@ -425,11 +651,18 @@
     totalPaginas: 1,
     slideshow: null,
     pedido: 0,
+    fileira: [],
+    filmeNaSala: null,
   };
+  estado.fileira = lerFileira(armazenamento());
 
   /* ------------------------------------------------------------------ */
   /* Utilidades                                                           */
   /* ------------------------------------------------------------------ */
+
+  function armazenamento() {
+    try { return window.localStorage; } catch { return null; }
+  }
 
   function lerChave() {
     try { return localStorage.getItem(KEY_STORAGE) || ''; } catch { return ''; }
@@ -461,8 +694,17 @@
       else if (k === 'style') node.style.cssText = v;
       else node.setAttribute(k, v === true ? '' : v);
     }
-    for (const f of filhos.flat()) if (f != null) node.append(f);
+    for (const f of filhos.flat(Infinity)) if (f != null) node.append(f);
     return node;
+  }
+
+  function icone(id) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', `#${id}`);
+    svg.append(use);
+    return svg;
   }
 
   function esperar(ms) {
@@ -580,20 +822,23 @@
 
   async function mostrarSaguao(route) {
     const decada = getDecade(route.decade);
-    const chaveSaguao = `${decada.id}|${route.year ?? ''}|${estado.chave ? 'api' : 'demo'}`;
+    const genero = getGenero(route.genre);
+    const chaveSaguao = `${decada.id}|${route.year ?? ''}|${route.genre ?? ''}|${estado.chave ? 'api' : 'demo'}`;
     const jaMontado = estado.saguaoChave === chaveSaguao;
 
     await trocarCena('saguao', async () => {
       if (jaMontado) return;
       estado.saguaoChave = chaveSaguao;
-      const titulo = route.year ? `${decada.label} · ${route.year}` : `${decada.label} · ${decada.start}–${decada.end}`;
+      const periodo = route.year ? `${decada.label} · ${route.year}` : `${decada.label} · ${decada.start}–${decada.end}`;
+      const titulo = genero ? `${periodo} · ${genero.nome}` : periodo;
       $('[data-titulo-texto]').textContent = `Em cartaz: ${titulo}`;
       letreiro($('[data-titulo-letreiro]'), titulo.toUpperCase());
       $('[data-lema]').textContent = decada.motto;
       document.title = `${decada.label} · Cine Cartaz`;
-      montarTira(decada, route.year);
+      montarTira(decada, route.year, route.genre);
+      montarGeneros(decada, route.year, route.genre);
       $('[data-aviso-demo]').hidden = Boolean(estado.chave);
-      await carregarCartazes(decada, route.year, 1);
+      await carregarCartazes(decada, route.year, 1, route.genre);
     });
 
     if (!jaMontado) $('#titulo-saguao').focus({ preventScroll: true });
@@ -605,12 +850,25 @@
     estado.voltandoDe = null;
   }
 
-  function montarTira(decada, anoAtual) {
-    const itens = [{ rotulo: 'Todos', hash: buildHash({ decade: decada.id }), atual: !anoAtual }]
-      .concat(yearsOf(decada).map((y) => ({ rotulo: String(y), hash: buildHash({ decade: decada.id, year: y }), atual: y === anoAtual })));
+  function montarTira(decada, anoAtual, genero) {
+    const itens = [{ rotulo: 'Todos', hash: buildHash({ decade: decada.id, genre: genero }), atual: !anoAtual }]
+      .concat(yearsOf(decada).map((y) => ({ rotulo: String(y), hash: buildHash({ decade: decada.id, year: y, genre: genero }), atual: y === anoAtual })));
     $('[data-anos]').replaceChildren(...itens.map((it) => el('li', {},
       el('a', { href: it.hash, 'aria-current': it.atual ? 'page' : null, text: it.rotulo }))));
     $('[data-anos] [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }
+
+  /* Gêneros: com a chave, todos; na demonstração, só os que têm filme na década. */
+  function montarGeneros(decada, ano, generoAtual) {
+    const disponiveis = estado.chave ? GENEROS : generosPresentes(demoMoviesFor(decada.id));
+    const itens = [{ rotulo: 'Todos os gêneros', hash: buildHash({ decade: decada.id, year: ano }), atual: !generoAtual }]
+      .concat(disponiveis.map((g) => ({
+        rotulo: g.nome,
+        hash: buildHash({ decade: decada.id, year: ano, genre: g.slug }),
+        atual: g.slug === generoAtual,
+      })));
+    $('[data-generos]').replaceChildren(...itens.map((it) => el('li', {},
+      el('a', { href: it.hash, 'aria-current': it.atual ? 'page' : null, text: it.rotulo }))));
   }
 
   function mostrarEstado(conteudo) {
@@ -629,7 +887,7 @@
       el('div', { class: 'cartaz' }, el('div', { class: 'moldura' }, el('div', { class: 'moldura-vidro' })), el('div', { class: 'plaqueta' }))));
   }
 
-  async function carregarCartazes(decada, ano, pagina) {
+  async function carregarCartazes(decada, ano, pagina, genero = null) {
     const parede = $('[data-cartazes]');
     const botaoMais = $('[data-mais]');
     const pedido = ++estado.pedido;
@@ -648,12 +906,12 @@
     try {
       const api = cliente();
       if (api) {
-        const res = await api.discover(decada, { year: ano, page: pagina });
+        const res = await api.discover(decada, { year: ano, page: pagina, genre: genero });
         filmes = res.movies;
         estado.pagina = res.page;
         estado.totalPaginas = res.totalPages;
       } else {
-        filmes = demoMoviesFor(decada.id, ano);
+        filmes = genero ? filtrarPorGenero(demoMoviesFor(decada.id, ano), genero) : demoMoviesFor(decada.id, ano);
         estado.pagina = 1;
         estado.totalPaginas = 1;
       }
@@ -663,22 +921,23 @@
       if (pagina === 1) parede.replaceChildren();
       botaoMais.disabled = false;
       botaoMais.textContent = 'Mais sessões';
-      mostrarEstado(erroComoCaixa(erro, () => carregarCartazes(decada, ano, pagina)));
+      mostrarEstado(erroComoCaixa(erro, () => carregarCartazes(decada, ano, pagina, genero)));
       return;
     }
     if (pedido !== estado.pedido) return;
 
     parede.removeAttribute('aria-busy');
-    const itens = filmes.map((f, i) => cartazItem(f, decada, i));
+    const itens = filmes.map((filme, i) => cartazItem(filme, decada, i, { year: ano, genre: genero }));
     if (pagina === 1) parede.replaceChildren(...itens);
     else parede.append(...itens);
 
     if (pagina === 1 && filmes.length === 0) {
+      const nomeGenero = getGenero(genero)?.nome;
       mostrarEstado(caixaEstado(
-        'Nenhuma sessão neste ano',
+        nomeGenero ? `Nenhuma sessão de ${nomeGenero.toLowerCase()} aqui` : 'Nenhuma sessão neste ano',
         estado.chave
           ? 'O TMDB não tem filmes com votos suficientes para esse período.'
-          : 'A sessão de demonstração não tem filmes deste ano. Escolha outro ano na tira ou use sua chave do TMDB para ver todos.',
+          : 'A sessão de demonstração não tem filmes com esse filtro. Escolha outro ano ou gênero, ou use sua chave do TMDB para ver todos.',
         el('a', { class: 'link-latao', href: buildHash({ decade: decada.id }), text: 'Ver a década inteira' })));
     } else {
       mostrarEstado(null);
@@ -687,11 +946,11 @@
     botaoMais.hidden = estado.pagina >= estado.totalPaginas;
     botaoMais.disabled = false;
     botaoMais.textContent = 'Mais sessões';
-    botaoMais.onclick = () => carregarCartazes(decada, ano, estado.pagina + 1);
+    botaoMais.onclick = () => carregarCartazes(decada, ano, estado.pagina + 1, genero);
   }
 
-  function cartazItem(filme, decada, i) {
-    const href = buildHash({ decade: decada.id, movie: filme.id });
+  function cartazItem(filme, decada, i, filtro = {}) {
+    const href = buildHash({ decade: decada.id, year: filtro.year, genre: filtro.genre, movie: filme.id });
     const vidro = el('div', { class: 'moldura-vidro' });
     if (filme.poster) {
       vidro.append(el('img', {
@@ -760,8 +1019,13 @@
       $('[data-programa-decada]').textContent = decada.label;
       $('[data-filme-titulo]').textContent = 'Apagando as luzes…';
       for (const sel of ['[data-filme-original]', '[data-filme-frase]', '[data-filme-sinopse]']) $(sel).textContent = '';
-      for (const sel of ['[data-filme-meta]', '[data-filme-ficha]', '[data-filme-fotos]', '[data-ingresso]']) $(sel).replaceChildren();
-      $('[data-acender]').href = buildHash({ decade: decada.id, year: route.year });
+      for (const sel of ['[data-filme-meta]', '[data-filme-ficha]', '[data-filme-fotos]', '[data-ingresso]', '[data-onde-conteudo]']) $(sel).replaceChildren();
+      $('[data-onde]').hidden = true;
+      $('[data-trailer]').hidden = true;
+      $('[data-guardar]').hidden = true;
+      $('[data-aviso-sala]').textContent = '';
+      estado.filmeNaSala = null;
+      $('[data-acender]').href = buildHash({ decade: decada.id, year: route.year, genre: route.genre });
     });
 
     let filme;
@@ -784,6 +1048,8 @@
     }
 
     preencherPrograma(filme, decada);
+    preencherOndeAssistir(filme);
+    prepararAcoesDaSala(filme, decada);
     projetar(filme);
     requestAnimationFrame(() => requestAnimationFrame(() => sala.classList.add('projetando')));
     document.title = `${filme.title} (${filme.year ?? ''}) · Cine Cartaz`;
@@ -840,6 +1106,110 @@
     $('[data-ingresso]').setAttribute('aria-label', `Ingresso: sala ${t.sala}, fileira ${t.fileira}, poltrona ${t.poltrona}, sessão das ${t.sessao}`);
     $('[data-ingresso]').setAttribute('role', 'img');
   }
+
+  /* Onde assistir: só com a chave, pelos dados da JustWatch repassados pelo TMDB. */
+  function preencherOndeAssistir(filme) {
+    const secao = $('[data-onde]');
+    const conteudo = $('[data-onde-conteudo]');
+    const fonte = $('[data-onde-fonte]');
+    secao.hidden = false;
+
+    if (filme.demo) {
+      fonte.hidden = true;
+      conteudo.replaceChildren(el('p', { class: 'onde-vazio', text: 'Com a sua chave do TMDB, aqui aparecem os serviços que exibem este filme no Brasil.' }));
+      return;
+    }
+    fonte.hidden = false;
+    const dados = filme.ondeAssistir;
+    const grupos = dados ? [
+      ['Na assinatura', dados.assinatura],
+      ['Grátis', dados.gratis],
+      ['Para alugar', dados.aluguel],
+      ['Para comprar', dados.compra],
+    ].filter(([, nomes]) => nomes.length) : [];
+
+    if (!grupos.length) {
+      conteudo.replaceChildren(el('p', { class: 'onde-vazio', text: 'Nenhum serviço oferece este filme no Brasil agora, segundo a JustWatch.' }));
+      return;
+    }
+    const lista = el('dl', { class: 'onde-lista' }, grupos.map(([rotulo, nomes]) => [
+      el('dt', { text: rotulo }),
+      el('dd', {}, el('ul', {}, nomes.slice(0, 6).map((n) => el('li', { text: n })))),
+    ]));
+    const extras = dados.link
+      ? [el('a', { class: 'link-latao', href: dados.link, target: '_blank', rel: 'noopener', text: 'Ver preços e links no TMDB' })]
+      : [];
+    conteudo.replaceChildren(lista, ...extras);
+  }
+
+  function prepararAcoesDaSala(filme, decada) {
+    estado.filmeNaSala = resumoFilme(filme, decada.id);
+    $('[data-guardar]').hidden = false;
+    atualizarBotaoGuardar();
+    $('[data-trailer]').hidden = !filme.trailer;
+    $('[data-trailer]').onclick = filme.trailer ? () => abrirTrailer(filme) : null;
+  }
+
+  function atualizarBotaoGuardar() {
+    const filme = estado.filmeNaSala;
+    if (!filme) return;
+    const guardado = naFileira(estado.fileira, filme.id);
+    const cheia = !guardado && estado.fileira.length >= FILEIRA_MAX;
+    $('[data-guardar-rotulo]').textContent = guardado ? 'Tirar da minha fileira' : 'Guardar na minha fileira';
+    $('[data-guardar]').toggleAttribute('data-guardado', guardado);
+    $('[data-guardar]').disabled = cheia;
+    if (cheia) $('[data-aviso-sala]').textContent = `Sua fileira já tem ${FILEIRA_MAX} filmes. Tire um para guardar este.`;
+  }
+
+  $('[data-guardar]').addEventListener('click', () => {
+    const filme = estado.filmeNaSala;
+    if (!filme) return;
+    const estava = naFileira(estado.fileira, filme.id);
+    mudarFileira(alternarNaFileira(estado.fileira, filme));
+    $('[data-aviso-sala]').textContent = estava
+      ? `${filme.title} saiu da sua fileira.`
+      : `${filme.title} está na sua fileira.`;
+    atualizarBotaoGuardar();
+  });
+
+  function mudarFileira(lista) {
+    estado.fileira = lista;
+    salvarFileira(armazenamento(), lista);
+    atualizarContadorFileira();
+  }
+
+  function atualizarContadorFileira() {
+    const n = estado.fileira.length;
+    for (const r of $$('[data-rotulo-fileira]')) r.textContent = n ? `Minha fileira (${n})` : 'Minha fileira';
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Trailer                                                              */
+  /* ------------------------------------------------------------------ */
+
+  const dialogoTrailer = $('#trailer');
+
+  function abrirTrailer(filme) {
+    const { key } = filme.trailer;
+    if (!/^[\w-]{6,20}$/.test(key)) return;
+    pararSlideshow();
+    $('[data-trailer-titulo]').textContent = filme.title;
+    $('[data-trailer-tela]').replaceChildren(el('iframe', {
+      src: `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&rel=0`,
+      title: `Trailer de ${filme.title}`,
+      allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+      allowfullscreen: true,
+      referrerpolicy: 'strict-origin-when-cross-origin',
+    }));
+    dialogoTrailer.showModal();
+  }
+
+  $('[data-fechar-trailer]').addEventListener('click', () => dialogoTrailer.close());
+  dialogoTrailer.addEventListener('click', (e) => { if (e.target === dialogoTrailer) dialogoTrailer.close(); });
+  dialogoTrailer.addEventListener('close', () => {
+    $('[data-trailer-tela]').replaceChildren(); // para o vídeo junto com o diálogo
+    $('[data-trailer]').focus();
+  });
 
   function estrelas(nota) {
     const pct = Math.max(0, Math.min(100, nota * 10));
@@ -906,6 +1276,164 @@
     if (estado.slideshow) clearInterval(estado.slideshow);
     estado.slideshow = null;
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Minha fileira e maratona compartilhada                               */
+  /* ------------------------------------------------------------------ */
+
+  function decadaDoFilme(filme) {
+    return filme.decade ?? decadaDoAno(filme.year) ?? DECADES[0].id;
+  }
+
+  function linkDaSala(filme) {
+    return buildHash({ decade: decadaDoFilme(filme), movie: filme.id });
+  }
+
+  async function mostrarFileira(route) {
+    const compartilhada = route.view === 'maratona';
+    await trocarCena('fileira', async () => {
+      $('[data-fileira-sobre]').textContent = compartilhada ? 'Alguém montou esta sessão' : 'Sua maratona';
+      $('[data-fileira-titulo]').textContent = compartilhada ? 'Maratona compartilhada' : 'Minha fileira';
+      $('[data-fileira-aviso]').textContent = '';
+      document.title = `${compartilhada ? 'Maratona compartilhada' : 'Minha fileira'} · Cine Cartaz`;
+      if (compartilhada) {
+        $('[data-fileira-resumo]').textContent = 'Separando os rolos…';
+        $('[data-sessoes]').replaceChildren();
+        $('[data-fileira-acoes]').replaceChildren();
+        const filmes = await resolverMaratona(route.ids);
+        montarMaratona(filmes, { compartilhada: true });
+      } else {
+        montarMaratona(estado.fileira, { compartilhada: false });
+      }
+    });
+    $('#titulo-fileira').focus({ preventScroll: true });
+  }
+
+  /* Ids do link viram filmes: os da demonstração saem do catálogo; os do TMDB pedem a chave. */
+  async function resolverMaratona(ids) {
+    const api = cliente();
+    return Promise.all(ids.map(async (id) => {
+      if (id.startsWith('demo-')) {
+        const demo = demoMovie(id);
+        return demo ? resumoFilme(demo, demo.decade) : null;
+      }
+      if (!api) return { id, title: 'Filme do TMDB', year: null, decade: null, runtime: null, precisaChave: true };
+      try {
+        const filme = await api.details(id);
+        return resumoFilme(filme, decadaDoAno(filme.year));
+      } catch {
+        return null;
+      }
+    })).then((lista) => lista.filter(Boolean));
+  }
+
+  function montarMaratona(filmes, { compartilhada }) {
+    const lista = $('[data-sessoes]');
+    const acoes = $('[data-fileira-acoes]');
+    const resumo = $('[data-fileira-resumo]');
+
+    if (!filmes.length) {
+      resumo.textContent = compartilhada
+        ? 'Os filmes deste link não estão mais em cartaz.'
+        : 'Sua fileira está vazia. Na sala, use "Guardar na minha fileira" para montar uma maratona.';
+      lista.replaceChildren();
+      acoes.replaceChildren(el('a', { class: 'botao-luzes', href: '#/', text: 'Ir para a bilheteria' }));
+      return;
+    }
+
+    const programa = programarMaratona(filmes);
+    const duracaoTotal = formatarDuracao(programa.totalMinutos);
+    resumo.textContent = `${filmes.length} ${filmes.length === 1 ? 'filme' : 'filmes'} em ${duracaoTotal}, das ${programa.comeca} às ${programa.termina}`
+      + `${programa.viraNoite ? ' do dia seguinte' : ''}, com 15 minutos de intervalo para a pipoca.`;
+
+    lista.replaceChildren(...programa.sessoes.map((s, i) => {
+      const detalhes = [s.year, s.precisaChave ? 'aparece com a chave do TMDB' : `${formatarDuracao(s.duracao)}${s.estimada ? ' (estimado)' : ''}`]
+        .filter(Boolean).join(' · ');
+      const titulo = s.precisaChave
+        ? el('span', { class: 'sessao-titulo', text: s.title })
+        : el('a', { class: 'sessao-titulo', href: linkDaSala(s), text: s.title });
+      const filhos = [
+        el('span', { class: 'sessao-hora' }, el('small', { text: `Sessão ${i + 1}` }), el('b', { text: s.comeca })),
+        el('span', { class: 'sessao-corpo' }, titulo, el('span', { class: 'sessao-detalhes', text: detalhes })),
+      ];
+      if (!compartilhada) {
+        const remover = el('button', { class: 'sessao-remover', type: 'button', 'aria-label': `Tirar ${s.title} da fileira` },
+          icone('i-fechar'), 'Tirar');
+        remover.addEventListener('click', () => {
+          mudarFileira(removerDaFileira(estado.fileira, s.id));
+          montarMaratona(estado.fileira, { compartilhada: false });
+          $('[data-fileira-aviso]').textContent = `${s.title} saiu da sua fileira.`;
+          (lista.querySelector('.sessao-remover') ?? $('#titulo-fileira')).focus();
+        });
+        filhos.push(remover);
+      }
+      return el('li', { class: 'sessao', style: `--i:${i}` }, filhos);
+    }));
+
+    if (compartilhada) {
+      const guardar = el('button', { class: 'botao-sessao', type: 'button', text: 'Guardar na minha fileira' });
+      guardar.addEventListener('click', () => {
+        let nova = estado.fileira;
+        for (const f of filmes) if (!f.precisaChave && !naFileira(nova, f.id)) nova = alternarNaFileira(nova, f);
+        const entraram = nova.length - estado.fileira.length;
+        mudarFileira(nova);
+        $('[data-fileira-aviso]').textContent = entraram
+          ? `${entraram} ${entraram === 1 ? 'filme entrou' : 'filmes entraram'} na sua fileira.`
+          : 'Esses filmes já estavam na sua fileira, ou ela está cheia.';
+      });
+      acoes.replaceChildren(guardar, el('a', { class: 'link-latao', href: '#/fileira', text: 'Ver minha fileira' }));
+      return;
+    }
+
+    const copiar = el('button', { class: 'botao-sessao', type: 'button', text: 'Copiar link da maratona' });
+    copiar.addEventListener('click', () => copiarLink(hashMaratona(filmes.map((f) => f.id))));
+    const sorteio = el('button', { class: 'placa-latao', type: 'button' }, icone('i-dado'), 'Sortear um da fileira');
+    sorteio.addEventListener('click', () => {
+      const escolhido = sortear(estado.fileira);
+      if (escolhido) location.hash = linkDaSala(escolhido);
+    });
+    acoes.replaceChildren(copiar, sorteio);
+  }
+
+  async function copiarLink(hash) {
+    const link = `${location.href.split('#')[0]}${hash}`;
+    const aviso = $('[data-fileira-aviso]');
+    try {
+      await navigator.clipboard.writeText(link);
+      aviso.textContent = 'Link copiado. Quem abrir vê a mesma maratona.';
+    } catch {
+      aviso.textContent = `Não deu para copiar sozinho. O link é: ${link}`;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Sorteio da bilheteria                                                */
+  /* ------------------------------------------------------------------ */
+
+  $('[data-sortear]').addEventListener('click', async () => {
+    const botao = $('[data-sortear]');
+    const aviso = $('[data-aviso-sorteio]');
+    botao.disabled = true;
+    aviso.textContent = 'Sorteando uma sessão…';
+    let escolhido = null;
+    const api = cliente();
+    if (api) {
+      try {
+        const decada = sortear(DECADES);
+        const pagina = 1 + Math.floor(Math.random() * 5);
+        const res = await api.discover(decada, { page: pagina });
+        const filme = sortear(res.movies);
+        if (filme) escolhido = { id: filme.id, decade: decada.id };
+      } catch { /* sem conexão: sorteia na demonstração */ }
+    }
+    if (!escolhido) {
+      const demo = sortear(DEMO_CATALOG);
+      escolhido = { id: demo.id, decade: demo.decade };
+    }
+    botao.disabled = false;
+    aviso.textContent = '';
+    location.hash = buildHash({ decade: escolhido.decade, movie: escolhido.id });
+  });
 
   /* ------------------------------------------------------------------ */
   /* Chave do TMDB                                                        */
@@ -977,6 +1505,7 @@
 
     if (route.view === 'saguao') return mostrarSaguao(route);
     if (route.view === 'sala') return mostrarSala(route);
+    if (route.view === 'fileira' || route.view === 'maratona') return mostrarFileira(route);
     document.title = 'Cine Cartaz · Em cartaz por década';
     return trocarCena('fachada');
   }
@@ -984,6 +1513,7 @@
   lampadas($('.quadro-lampadas'));
   montarFachada();
   atualizarRotulosChave();
+  atualizarContadorFileira();
   window.addEventListener('hashchange', rotear);
   rotear();
 })();

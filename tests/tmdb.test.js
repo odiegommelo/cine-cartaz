@@ -4,6 +4,7 @@ import { getDecade } from '../js/decades.js';
 import {
   isReadToken, looksLikeKey, buildUrl, authHeaders, discoverParams,
   imageUrl, mapMovie, mapDetails, shortOverview, createClient, TmdbError,
+  pickTrailer, mapProviders,
 } from '../js/tmdb.js';
 
 const V3 = '0123456789abcdef0123456789abcdef';
@@ -111,4 +112,65 @@ test('erros viram TmdbError com o tipo certo', async () => {
   await assert.rejects(createClient({ key: V3, fetchImpl }).validate(), (e) => e instanceof TmdbError && e.kind === 'auth');
   const offline = async () => { throw new Error('offline'); };
   await assert.rejects(createClient({ key: V3, fetchImpl: offline }).validate(), (e) => e.kind === 'network');
+});
+
+test('discoverParams filtra por gênero só quando ele existe', () => {
+  assert.equal(discoverParams(getDecade('80'), { genre: 'terror' }).with_genres, 27);
+  assert.equal(discoverParams(getDecade('80'), { genre: 'novela' }).with_genres, undefined);
+  assert.equal(discoverParams(getDecade('80')).with_genres, undefined);
+});
+
+test('pickTrailer prefere trailer oficial em português e ignora o que não é YouTube', () => {
+  const videos = [
+    { site: 'Vimeo', type: 'Trailer', key: 'vimeo123456', official: true, iso_639_1: 'pt' },
+    { site: 'YouTube', type: 'Teaser', key: 'teaser12345', official: true, iso_639_1: 'pt' },
+    { site: 'YouTube', type: 'Trailer', key: 'ingles12345', official: true, iso_639_1: 'en' },
+    { site: 'YouTube', type: 'Trailer', key: 'dublado1234', official: true, iso_639_1: 'pt', name: 'Trailer dublado' },
+    { site: 'YouTube', type: 'Featurette', key: 'making12345', official: true, iso_639_1: 'pt' },
+    { site: 'YouTube', type: 'Trailer', key: 'mal"formado', official: true, iso_639_1: 'pt' },
+  ];
+  assert.deepEqual(pickTrailer(videos), { key: 'dublado1234', name: 'Trailer dublado', lang: 'pt' });
+  assert.equal(pickTrailer(videos.slice(0, 2)).key, 'teaser12345');
+  assert.equal(pickTrailer([]), null);
+  assert.equal(pickTrailer(undefined), null);
+});
+
+test('mapProviders lê o Brasil, ordena e confere o link', () => {
+  const raw = {
+    results: {
+      BR: {
+        link: 'https://www.themoviedb.org/movie/603-the-matrix/watch?locale=BR',
+        flatrate: [{ provider_name: 'Max', display_priority: 5 }, { provider_name: 'Netflix', display_priority: 1 }],
+        rent: [{ provider_name: 'Apple TV', display_priority: 2 }],
+        ads: [{ provider_name: 'Pluto TV', display_priority: 3 }],
+      },
+      US: { flatrate: [{ provider_name: 'Hulu' }] },
+    },
+  };
+  assert.deepEqual(mapProviders(raw), {
+    link: 'https://www.themoviedb.org/movie/603-the-matrix/watch?locale=BR',
+    assinatura: ['Netflix', 'Max'],
+    gratis: ['Pluto TV'],
+    aluguel: ['Apple TV'],
+    compra: [],
+  });
+  assert.equal(mapProviders({ results: { US: {} } }), null);
+  assert.equal(mapProviders(undefined), null);
+  const golpe = mapProviders({ results: { BR: { link: 'https://exemplo.com/watch' } } });
+  assert.equal(golpe.link, null);
+});
+
+test('details pede vídeos e onde assistir junto e mapeia os dois', async () => {
+  const fetchImpl = fakeFetch({
+    '/3/movie/603?pt-BR': { body: {
+      id: 603, title: 'Matrix', overview: 'Um hacker.',
+      videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'vKQi3bBA1y8', official: true, iso_639_1: 'pt' }] },
+      'watch/providers': { results: { BR: { flatrate: [{ provider_name: 'Max' }] } } },
+    } },
+  });
+  const movie = await createClient({ key: V3, fetchImpl }).details('603');
+  const url = new URL(fetchImpl.calls[0].url);
+  assert.equal(url.searchParams.get('append_to_response'), 'images,credits,videos,watch/providers');
+  assert.equal(movie.trailer.key, 'vKQi3bBA1y8');
+  assert.deepEqual(movie.ondeAssistir.assinatura, ['Max']);
 });

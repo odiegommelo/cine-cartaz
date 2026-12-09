@@ -1,0 +1,48 @@
+// Apoio dos testes: API do TMDB simulada e checagem de acessibilidade.
+import AxeBuilder from '@axe-core/playwright';
+import { expect } from '@playwright/test';
+
+export const CHAVE_FALSA = '0123456789abcdef0123456789abcdef';
+
+/** Liga a "chave" e responde as chamadas ao TMDB com dados fixos. Nenhuma chamada real sai. */
+export async function simularTmdb(page) {
+  await page.addInitScript((chave) => localStorage.setItem('cinecartaz.tmdb', chave), CHAVE_FALSA);
+  await page.route('https://image.tmdb.org/**', (route) => route.abort());
+  await page.route('https://www.youtube-nocookie.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="pt-BR"><title>Trailer</title></html>' }));
+  await page.route('https://api.themoviedb.org/**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith('/authentication')) return route.fulfill({ json: { success: true } });
+    if (url.pathname.endsWith('/discover/movie')) {
+      return route.fulfill({ json: {
+        page: 1, total_pages: 1,
+        results: [{ id: 603, title: 'Matrix', original_title: 'The Matrix', release_date: '1999-03-31', vote_average: 8.2, vote_count: 26000, overview: 'Um hacker descobre a verdade.' }],
+      } });
+    }
+    if (url.pathname.endsWith('/movie/603')) {
+      return route.fulfill({ json: {
+        id: 603, title: 'Matrix', original_title: 'The Matrix', release_date: '1999-03-31', runtime: 136,
+        overview: 'Um programador descobre que o mundo é uma simulação.', genres: [{ id: 878, name: 'Ficção científica' }],
+        vote_average: 8.2, vote_count: 26000,
+        images: { backdrops: [] },
+        credits: { crew: [{ job: 'Director', name: 'Lana Wachowski' }], cast: [{ name: 'Keanu Reeves' }] },
+        videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'vKQi3bBA1y8', official: true, iso_639_1: 'pt', name: 'Trailer' }] },
+        'watch/providers': { results: { BR: {
+          link: 'https://www.themoviedb.org/movie/603-the-matrix/watch?locale=BR',
+          flatrate: [{ provider_name: 'Max', display_priority: 1 }],
+          rent: [{ provider_name: 'Apple TV', display_priority: 2 }],
+        } } },
+      } });
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+}
+
+/** Falha se o axe-core achar problema sério ou crítico de acessibilidade (WCAG A e AA). */
+export async function semErrosGraves(page, onde) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  const resumo = graves.map((v) => `${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join('\n  ')}`).join('\n');
+  expect(graves, `Acessibilidade em ${onde}:\n${resumo}`).toEqual([]);
+}

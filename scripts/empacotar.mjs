@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const ORDEM = ['decades.js', 'routes.js', 'tmdb.js', 'demo-catalog.js', 'app.js'];
+export const ORDEM = ['decades.js', 'generos.js', 'fileira.js', 'routes.js', 'tmdb.js', 'demo-catalog.js', 'app.js'];
 export const DESTINO = join(RAIZ, 'js', 'cine-cartaz.js');
 
 export function empacotar() {

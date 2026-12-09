@@ -5,3 +5,5 @@ node_modules/
 .impeccable/mocks/
 .impeccable/questions/
 .impeccable/config.local.json
+test-results/
+playwright-report/

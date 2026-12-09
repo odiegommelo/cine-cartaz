@@ -1265,6 +1265,235 @@ body.fechando .escuro::before, body.fechando .escuro::after { transform: none; }
 .chave-fechar:hover { background: rgb(201 161 90 / 0.15); }
 
 /* ------------------------------------------------------------------ */
+/* Sorteio, gêneros, onde assistir, trailer e minha fileira             */
+/* ------------------------------------------------------------------ */
+
+.bilheteria-extras {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.75rem 1.5rem;
+  margin-top: 1.1rem;
+}
+.botao-sorteio {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  padding: 0.6rem 1.1rem;
+  border: 2px dashed var(--latao);
+  border-radius: 999px;
+  background: #1f0e0b;
+  color: var(--lampada);
+  font-family: var(--f-letreiro);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.25s var(--sair);
+}
+.botao-sorteio svg { font-size: 1.2em; transition: transform 0.5s var(--sair); }
+.botao-sorteio:hover { background: #3a1a12; transform: translateY(-1px); }
+.botao-sorteio:hover svg { transform: rotate(180deg); }
+.botao-sorteio:disabled { opacity: 0.6; cursor: progress; }
+.bilheteria-aviso { min-height: 1.2em; margin: 0.4rem 0 0; text-align: center; font-size: 0.9rem; color: var(--latao-claro); background: #1f0e0b; }
+.bilheteria-aviso:empty { min-height: 0; }
+
+.link-fileira {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  color: var(--latao-claro);
+  font-family: var(--f-letreiro);
+  font-weight: 700;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+  background: #1f0e0b;
+  padding: 0.25rem 0.4rem;
+  border-radius: 3px;
+}
+.link-fileira:hover { color: var(--lampada); }
+.link-fileira svg { font-size: 1.15em; }
+
+.saguao-topo-acoes { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem 1rem; }
+.saguao-topo-acoes .link-fileira { background: transparent; }
+
+/* Gêneros: plaquinhas de latão abaixo da tira de anos */
+.generos { width: min(1100px, 100%); margin: 1rem auto 0; }
+.generos-lista {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem;
+}
+.generos-lista a {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid rgb(201 161 90 / 0.6);
+  border-radius: 2px;
+  background: #2a050c;
+  color: var(--latao-claro);
+  font-family: var(--f-letreiro);
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background 0.2s, color 0.2s;
+}
+.generos-lista a:hover { background: #4a0915; color: var(--lampada); }
+.generos-lista a[aria-current="page"] {
+  background: linear-gradient(180deg, var(--latao-claro), var(--latao) 50%, #a8823f);
+  color: #2a1606;
+  border-color: var(--latao-claro);
+  font-weight: 700;
+}
+
+/* Onde assistir hoje */
+.onde {
+  margin-top: 1.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(201 161 90 / 0.35);
+}
+.onde[hidden] { display: none; }
+.onde-titulo {
+  margin: 0 0 0.6rem;
+  font-family: var(--f-letreiro);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--latao-claro);
+}
+.onde-vazio { margin: 0; color: var(--texto-suave); }
+.onde-lista { display: grid; grid-template-columns: auto 1fr; gap: 0.45rem 1rem; margin: 0 0 0.75rem; }
+.onde-lista dt { font-family: var(--f-letreiro); letter-spacing: 0.1em; text-transform: uppercase; color: var(--latao); font-size: 0.85rem; padding-top: 0.2rem; }
+.onde-lista dd { margin: 0; }
+.onde-lista ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.onde-lista li {
+  padding: 0.15rem 0.55rem;
+  border-radius: 2px;
+  background: var(--ingresso);
+  color: var(--ingresso-tinta);
+  font-family: var(--f-ingresso);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.onde-fonte { margin: 0.6rem 0 0; font-size: 0.82rem; color: var(--texto-suave); }
+.onde-fonte[hidden] { display: none; }
+
+/* Ações da sala */
+.programa-acoes { display: flex; flex-direction: column; align-items: stretch; gap: 0.75rem; }
+.programa-acoes .placa-latao { justify-content: center; }
+.programa-acoes .placa-latao[hidden] { display: none; }
+.programa-acoes .link-fileira { align-self: center; background: transparent; }
+.botao-guardar {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0.6rem 0.95rem;
+  border: 2px solid var(--latao);
+  border-radius: 3px;
+  background: #22030a;
+  color: var(--latao-claro);
+  font-family: var(--f-letreiro);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+.botao-guardar[hidden] { display: none; }
+.botao-guardar svg { font-size: 1.2em; }
+.botao-guardar:hover { background: #3a0610; color: var(--lampada); }
+.botao-guardar[data-guardado] { background: var(--veludo); color: #fff1d8; border-color: var(--latao-claro); }
+.botao-guardar:disabled { opacity: 0.6; cursor: not-allowed; }
+.programa-aviso { min-height: 1.3em; margin: 0; font-size: 0.9rem; text-align: center; color: var(--latao-claro); }
+
+/* Trailer */
+.trailer { width: min(980px, 100% - 2rem); }
+.trailer-caixa { position: relative; padding: 1.5rem clamp(1rem, 3vw, 1.75rem) 1.25rem; }
+.trailer-caixa .chave-titulo { padding-right: 3rem; }
+.trailer-tela {
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 3px solid #120406;
+  box-shadow: 0 0 0 1px rgb(201 161 90 / 0.4);
+}
+.trailer-tela iframe { display: block; width: 100%; height: 100%; border: 0; }
+.trailer-caixa .chave-nota { margin: 0.75rem 0 0; }
+
+/* Minha fileira e maratona */
+.fileira {
+  position: relative;
+  min-height: 100svh;
+  padding: 1.25rem clamp(1rem, 4vw, 3rem) 4rem;
+  background:
+    radial-gradient(50% 30% at 50% 0%, rgb(255 190 100 / 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 0.2) 0 2px, transparent 2px 72px),
+    linear-gradient(180deg, #3a0610, #1c0309 60%, #12020a);
+}
+.fileira-cabeca { width: min(820px, 100%); margin: 2rem auto 0; text-align: center; }
+.fileira-sobre { margin: 0; font-family: var(--f-letreiro); letter-spacing: 0.22em; text-transform: uppercase; color: var(--latao-claro); }
+.fileira-titulo { margin: 0.2rem 0 0.6rem; font-family: var(--f-deco); font-weight: 400; font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.05; color: #fff1d8; }
+.fileira-titulo:focus { outline: none; }
+.fileira-resumo { margin: 0 auto; max-width: 60ch; color: var(--texto-suave); }
+
+.sessoes {
+  list-style: none;
+  width: min(820px, 100%);
+  margin: 2rem auto 0; padding: 0;
+  display: grid; gap: 0.85rem;
+}
+.sessao {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1rem 0.85rem 0.85rem;
+  color: var(--ingresso-tinta);
+  background:
+    radial-gradient(circle at 0 50%, transparent 9px, var(--ingresso) 9.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 9px, var(--ingresso) 9.5px) right / 51% 100% no-repeat;
+  filter: drop-shadow(0 10px 12px rgb(0 0 0 / 0.5));
+  animation: cartaz-entra 0.5s var(--sair) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.sessao-hora {
+  display: grid; justify-items: center;
+  padding: 0.15rem 0.9rem 0.15rem 0.6rem;
+  border-right: 2px dashed rgb(90 18 32 / 0.45);
+  font-family: var(--f-ingresso);
+}
+.sessao-hora small { font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.sessao-hora b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.sessao-corpo { display: grid; gap: 0.15rem; min-width: 0; }
+.sessao-titulo { font-family: var(--f-deco); font-size: 1.25rem; line-height: 1.15; color: var(--ingresso-tinta); }
+a.sessao-titulo:hover { color: var(--veludo); }
+.sessao-detalhes { font-family: var(--f-ingresso); font-size: 0.85rem; }
+.sessao-remover {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgb(90 18 32 / 0.6);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ingresso-tinta);
+  font-family: var(--f-letreiro);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sessao-remover:hover { background: rgb(90 18 32 / 0.12); }
+.sessao-remover:focus-visible, .sessao a:focus-visible { outline-color: var(--veludo); }
+
+.fileira-acoes {
+  width: min(820px, 100%);
+  margin: 2rem auto 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 1.5rem;
+}
+.fileira-aviso { width: min(820px, 100%); min-height: 1.4em; margin: 1rem auto 0; text-align: center; color: var(--latao-claro); overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .sessao { grid-template-columns: auto minmax(0, 1fr); }
+  .sessao-remover { grid-column: 1 / -1; justify-self: end; }
+  .saguao-topo { flex-wrap: wrap; }
+}
+
+/* ------------------------------------------------------------------ */
 /* Telas menores                                                        */
 /* ------------------------------------------------------------------ */
 

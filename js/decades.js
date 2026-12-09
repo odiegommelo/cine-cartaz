@@ -73,3 +73,9 @@ export function ticketFor(movie) {
     valor: `${currency.symbol} ${price},00`,
   };
 }
+
+/** Id da década de um ano (1984 → '80'), ou null fora do período do cinema. */
+export function decadaDoAno(ano) {
+  const n = Number(ano);
+  return DECADES.find((d) => n >= d.start && n <= d.end)?.id ?? null;
+}

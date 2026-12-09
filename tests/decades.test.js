@@ -43,3 +43,11 @@ test('ticketFor é estável para o mesmo filme e respeita os limites', () => {
   assert.match(a.valor, /^Cr\$ \d+,00$/);
   assert.equal(a.numero.length, 6);
 });
+
+test('decadaDoAno acha a década de um ano', async () => {
+  const { decadaDoAno } = await import('../js/decades.js');
+  assert.equal(decadaDoAno(1984), '80');
+  assert.equal(decadaDoAno(2009), '00');
+  assert.equal(decadaDoAno(1950), null);
+  assert.equal(decadaDoAno(null), null);
+});
