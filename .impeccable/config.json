@@ -1,0 +1,35 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T02:37:43.769Z",
+        "reason": "decisão do Claude: o pedido fixou um cinema de verdade; neon do letreiro e lâmpadas acesas são a iluminação desse mundo"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-09T02:37:43.774Z",
+        "reason": "decisão do Claude: lâmpadas que correm na marquise são o movimento literal de um letreiro; param com prefers-reduced-motion"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "css/main.css"
+        ],
+        "createdAt": "2026-12-09T02:37:43.779Z",
+        "reason": "decisão do Claude: .sanefa::after é a franja de latão da sanefa sobre a tela, não barra lateral de cartão"
+      }
+    ]
+  }
+}

@@ -88,6 +88,7 @@ a:hover { color: var(--lampada); }
   transform: translateY(-160%);
   transition: transform 0.2s var(--sair);
 }
+.pular:hover { color: var(--veludo-sombra); }
 .pular:focus { transform: none; }
 
 main:focus { outline: none; }
@@ -437,6 +438,8 @@ body.fechando .escuro::before, body.fechando .escuro::after { transform: none; }
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--latao-claro);
+  /* fundo próprio: o degradê do balcão não conta para o contraste */
+  background: #1f0e0b;
 }
 
 /* Ingressos */
