@@ -53,20 +53,19 @@ O TMDB não guarda a programação histórica dos cinemas. Então "em cartaz na 
 
 ## Rodar no seu computador
 
-Não tem build nem dependências.
+Não precisa instalar nada. Baixe o projeto (Code → Download ZIP), descompacte e dê dois cliques no `index.html`.
+
+Se for mexer no código, edite os módulos em `js/` e rode:
 
 ```bash
-git clone https://github.com/odiegommelo/cine-cartaz.git
-cd cine-cartaz
-python3 -m http.server 8080
-# abra http://localhost:8080
+npm run empacotar   # junta os módulos em js/cine-cartaz.js
 ```
 
-Os módulos ES precisam de um servidor local; abrir o `index.html` direto do disco não funciona.
+O navegador carrega só o `js/cine-cartaz.js`, um script comum. Módulos ES (`type="module"`) não rodam quando a página é aberta direto do disco, por isso o pacote. Um teste avisa se ele ficar desatualizado.
 
 ### Testes
 
-Os módulos sem DOM (décadas, rotas, cliente do TMDB e catálogo) têm testes com o executor nativo do Node, sem bibliotecas:
+Os módulos sem DOM (décadas, rotas, cliente do TMDB e catálogo) e o pacote têm testes com o executor nativo do Node, sem bibliotecas:
 
 ```bash
 npm test   # Node 20 ou mais novo
@@ -80,11 +79,13 @@ O cliente do TMDB é testado com um `fetch` falso: nenhuma chamada real à API.
 index.html            as três cenas: fachada, saguão e sala
 css/main.css          o cinema inteiro em CSS (sem imagens de fundo)
 css/fonts.css         fontes hospedadas no próprio repositório
+js/cine-cartaz.js     pacote gerado que a página carrega (não edite)
 js/app.js             cola tudo: rotas, cenas, chave, projeção
 js/decades.js         décadas, intervalos de datas, moeda da época, ingresso
 js/routes.js          rotas por hash
 js/tmdb.js            cliente do TMDB (URLs, autenticação, mapeamento, erros)
 js/demo-catalog.js    catálogo da sessão de demonstração
+scripts/empacotar.mjs junta os módulos no pacote
 tests/                testes em node:test
 ```
 
