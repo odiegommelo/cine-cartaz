@@ -1585,13 +1585,48 @@ a.sessao-titulo:hover { color: var(--veludo); }
   .sala::before, .sala::after { display: none; }
 }
 
+/* Movimento reduzido: nada corre, cai, gira ou treme; cada peça ganha uma
+   alternativa própria e toda mudança de estado continua visível. */
+@keyframes surgir { from { opacity: 0; } }
+@keyframes cortina-esmaece {
+  0% { transform: none; opacity: 1; }
+  50% { transform: none; opacity: 0; }
+  50.01% { transform: scaleX(0.08); opacity: 0; }
+  100% { transform: scaleX(0.08); opacity: 1; }
+}
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    transition-delay: 0s !important;
-    scroll-behavior: auto !important;
+  /* Troca de cena: a cortina escurece e clareia em vez de correr (o JS já
+     pula a cortina; isto é a rede de segurança) e a cena nova surge num esmaecer. */
+  .escuro::before, .escuro::after { transform: none; opacity: 0; transition: opacity 0.2s ease; }
+  body.fechando .escuro::before, body.fechando .escuro::after { opacity: 1; }
+  .cena:not([hidden]) { animation: surgir 0.2s ease-out; }
+
+  /* Cortinas da tela: a fechada some e a aberta aparece, sem deslizar. */
+  .cortina { transition: filter 0.4s; }
+  .sala.projetando .cortina { animation: cortina-esmaece 0.5s ease-out; }
+
+  /* Tela: grão, tremor e poeira ficam parados; as imagens trocam só no esmaecer. */
+  .tela-imagens, .tela-grao, .poeira::before, .poeira::after { animation: none; }
+  .tela-imagens img { transform: none; transition: opacity 0.4s ease; }
+  .feixe { transition: opacity 0.4s 0.2s; }
+  .intertitulo { transition: opacity 0.4s 0.3s; }
+  .programa { transform: none; transition: opacity 0.4s 0.3s; }
+
+  /* Letreiros: lâmpadas acesas e paradas, luminoso firme. */
+  .lampada,
+  .luminoso::before,
+  .luminoso-palavra:first-child span:nth-child(3) { animation: none; }
+
+  /* Entradas: esmaecer curto no lugar de cair, subir ou deslizar. */
+  .letra, .ingresso, .parede > li, .sessao, .chave[open] { animation: surgir 0.25s ease-out backwards; }
+
+  /* Carregando: o aviso e o esqueleto ficam à vista, sem piscar nem varrer. */
+  .estado-carregando, .esqueleto .moldura-vidro { animation: none; }
+
+  /* Toques: cor, brilho e sombra continuam em transição; o que subia ou girava
+     só troca de estado, sem trajeto. */
+  .pular, .placa-latao, .ingresso, .moldura, .moldura-vidro::after, .moldura-vidro img,
+  .botao-sessao, .foto, .botao-luzes, .botao-sorteio, .botao-sorteio svg {
+    transition-property: filter, box-shadow, background-color, color, outline-color, opacity;
   }
-  .lampada { animation: none; }
 }
