@@ -716,7 +716,7 @@ async function mostrarFileira(route) {
 /* Ids do link viram filmes: os da demonstração saem do catálogo; os do TMDB pedem a chave. */
 async function resolverMaratona(ids) {
   const api = cliente();
-  return Promise.all(ids.map(async (id) => {
+  const resolver = async (id) => {
     if (id.startsWith('demo-')) {
       const demo = demoMovie(id);
       return demo ? resumoFilme(demo, demo.decade) : null;
@@ -728,7 +728,23 @@ async function resolverMaratona(ids) {
     } catch {
       return null;
     }
-  })).then((lista) => lista.filter(Boolean));
+  };
+  const lista = await emLotes(ids, resolver, 3);
+  return lista.filter(Boolean);
+}
+
+/** Roda `tarefa` em cada item com no máximo `limite` ao mesmo tempo, mantendo a ordem. */
+async function emLotes(itens, tarefa, limite) {
+  const resultados = new Array(itens.length);
+  let proximo = 0;
+  const projetista = async () => {
+    while (proximo < itens.length) {
+      const i = proximo++;
+      resultados[i] = await tarefa(itens[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, projetista));
+  return resultados;
 }
 
 function montarMaratona(filmes, { compartilhada }) {
