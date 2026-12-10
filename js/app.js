@@ -29,6 +29,7 @@ const estado = {
   totalPaginas: 1,
   slideshow: null,
   pedido: 0,
+  pedidoSala: 0, // só a sessão pedida por último chega à tela
   fileira: [],
   filmeNaSala: null,
 };
@@ -394,6 +395,8 @@ function erroComoCaixa(erro, tentarDeNovo) {
 async function mostrarSala(route) {
   const decada = getDecade(route.decade);
   const sala = cenas.sala;
+  const pedido = ++estado.pedidoSala;
+  const atual = () => pedido === estado.pedidoSala;
   sala.classList.remove('projetando');
 
   await trocarCena('sala', async () => {
@@ -409,11 +412,13 @@ async function mostrarSala(route) {
     estado.filmeNaSala = null;
     $('[data-acender]').href = buildHash({ decade: decada.id, year: route.year, genre: route.genre });
   });
+  if (!atual()) return;
 
   let filme;
   try {
     filme = await buscarFilme(route.movie);
   } catch (erro) {
+    if (!atual()) return;
     const semChave = !estado.chave;
     $('[data-filme-titulo]').textContent = erro.kind === 'not-found' ? 'Filme fora de cartaz'
       : semChave ? 'Esta sessão pede a chave do TMDB' : 'O projetor emperrou';
@@ -428,6 +433,8 @@ async function mostrarSala(route) {
     $('#titulo-filme').focus({ preventScroll: true });
     return;
   }
+  // Outra sessão (ou outra cena) foi pedida enquanto este filme chegava.
+  if (!atual()) return;
 
   preencherPrograma(filme, decada);
   preencherOndeAssistir(filme);
@@ -884,6 +891,8 @@ function rotear() {
   const route = parseRoute(location.hash);
   if (rotaAnterior?.view === 'sala' && route.view === 'saguao') estado.voltandoDe = rotaAnterior.movie;
   rotaAnterior = route;
+  // Sair da sala descarta o filme que ainda estava a caminho.
+  if (route.view !== 'sala') estado.pedidoSala += 1;
 
   if (route.view === 'saguao') return mostrarSaguao(route);
   if (route.view === 'sala') return mostrarSala(route);
