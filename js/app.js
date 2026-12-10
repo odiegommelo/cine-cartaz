@@ -24,6 +24,7 @@ const estado = {
   chave: lerChave(),
   cliente: null,
   cena: null,
+  trocaCena: 0, // só a troca de cena mais recente termina a transição
   saguaoChave: null, // "80|1984" do que está na parede
   pagina: 1,
   totalPaginas: 1,
@@ -137,23 +138,35 @@ function atualizarRotulosChave() {
 /* Troca de cena                                                        */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Fecha a cortina, troca a cena e abre de novo. Devolve false quando outra troca
+ * começou no meio do caminho: aí quem chamou deixa a cena para a troca mais nova.
+ */
 async function trocarCena(nome, preparar) {
+  const vez = ++estado.trocaCena;
+  const vigente = () => vez === estado.trocaCena;
   const anterior = estado.cena;
-  const comCortina = anterior && anterior !== nome && !reduzMovimento.matches;
+  // Se uma troca anterior deixou a cortina fechando, esta troca é quem a abre.
+  const cortinaFechando = document.body.classList.contains('fechando');
+  const comCortina = !reduzMovimento.matches && (cortinaFechando || (anterior && anterior !== nome));
   if (comCortina) {
     document.body.classList.add('fechando');
     await esperar(560);
+    if (!vigente()) return false;
   }
   for (const [n, sec] of Object.entries(cenas)) sec.hidden = n !== nome;
   document.body.dataset.cena = nome;
   estado.cena = nome;
   if (nome !== 'sala') pararSlideshow();
   await preparar?.();
+  if (!vigente()) return false;
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (comCortina) {
     await esperar(80);
+    if (!vigente()) return false;
     document.body.classList.remove('fechando');
   }
+  return true;
 }
 
 /* ------------------------------------------------------------------ */
@@ -207,7 +220,7 @@ async function mostrarSaguao(route) {
   const chaveSaguao = `${decada.id}|${route.year ?? ''}|${route.genre ?? ''}|${estado.chave ? 'api' : 'demo'}`;
   const jaMontado = estado.saguaoChave === chaveSaguao;
 
-  await trocarCena('saguao', async () => {
+  const trocou = await trocarCena('saguao', async () => {
     if (jaMontado) return;
     estado.saguaoChave = chaveSaguao;
     const periodo = route.year ? `${decada.label} · ${route.year}` : `${decada.label} · ${decada.start}–${decada.end}`;
@@ -221,6 +234,7 @@ async function mostrarSaguao(route) {
     $('[data-aviso-demo]').hidden = Boolean(estado.chave);
     await carregarCartazes(decada, route.year, 1, route.genre);
   });
+  if (!trocou) return;
 
   if (!jaMontado) $('#titulo-saguao').focus({ preventScroll: true });
   else if (estado.voltandoDe) {
@@ -399,7 +413,7 @@ async function mostrarSala(route) {
   const atual = () => pedido === estado.pedidoSala;
   sala.classList.remove('projetando');
 
-  await trocarCena('sala', async () => {
+  const trocou = await trocarCena('sala', async () => {
     $('[data-tela-imagens]').replaceChildren();
     $('[data-programa-decada]').textContent = decada.label;
     $('[data-filme-titulo]').textContent = 'Apagando as luzes…';
@@ -412,7 +426,7 @@ async function mostrarSala(route) {
     estado.filmeNaSala = null;
     $('[data-acender]').href = buildHash({ decade: decada.id, year: route.year, genre: route.genre });
   });
-  if (!atual()) return;
+  if (!trocou || !atual()) return;
 
   let filme;
   try {
@@ -680,7 +694,7 @@ function linkDaSala(filme) {
 
 async function mostrarFileira(route) {
   const compartilhada = route.view === 'maratona';
-  await trocarCena('fileira', async () => {
+  const trocou = await trocarCena('fileira', async () => {
     $('[data-fileira-sobre]').textContent = compartilhada ? 'Alguém montou esta sessão' : 'Sua maratona';
     $('[data-fileira-titulo]').textContent = compartilhada ? 'Maratona compartilhada' : 'Minha fileira';
     $('[data-fileira-aviso]').textContent = '';
@@ -695,6 +709,7 @@ async function mostrarFileira(route) {
       montarMaratona(estado.fileira, { compartilhada: false });
     }
   });
+  if (!trocou) return;
   $('#titulo-fileira').focus({ preventScroll: true });
 }
 
