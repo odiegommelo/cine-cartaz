@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoute, buildHash } from '../js/routes.js';
+import { DECADES, dateRange } from '../js/decades.js';
 
 test('hash vazio ou desconhecido leva à fachada', () => {
   assert.deepEqual(parseRoute(''), { view: 'fachada' });
@@ -39,4 +40,29 @@ test('minha fileira e maratona compartilhada', () => {
   assert.deepEqual(parseRoute('#/maratona/<script>'), { view: 'fileira' });
   assert.equal(parseRoute('#/maratona/' + Array.from({ length: 20 }, (_, i) => i + 1).join(',')).ids.length, 12);
   assert.deepEqual(parseRoute('#/decada/80/%E0%A4%A'), { view: 'fachada' });
+});
+
+test('ano fora da década é ignorado e a rota fica na década inteira', () => {
+  assert.deepEqual(parseRoute('#/decada/80/ano/1955'), { view: 'saguao', decade: '80', year: null, genre: null, movie: null });
+  assert.equal(parseRoute('#/decada/80/ano/1990').year, null);
+  assert.equal(parseRoute('#/decada/80/ano/1979').year, null);
+  assert.equal(parseRoute('#/decada/00/ano/2010').year, null);
+  assert.equal(parseRoute('#/decada/80/ano/1955/genero/terror').genre, 'terror');
+  assert.deepEqual(parseRoute('#/decada/90/ano/2001/filme/603'), { view: 'sala', decade: '90', year: null, genre: null, movie: '603' });
+});
+
+test('anos das pontas da década entram na rota', () => {
+  assert.equal(parseRoute('#/decada/80/ano/1980').year, 1980);
+  assert.equal(parseRoute('#/decada/80/ano/1989').year, 1989);
+  assert.equal(parseRoute('#/decada/10/ano/2019').year, 2019);
+});
+
+test('todo ano aceito pela rota é um ano que dateRange aceita', () => {
+  for (const d of DECADES) {
+    for (let ano = 1950; ano <= 2030; ano += 1) {
+      const { year } = parseRoute(`#/decada/${d.id}/ano/${ano}`);
+      if (year != null) assert.doesNotThrow(() => dateRange(d, year));
+      else assert.ok(ano < d.start || ano > d.end);
+    }
+  }
 });

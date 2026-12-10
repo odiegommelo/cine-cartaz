@@ -22,14 +22,19 @@ export function parseRoute(hash) {
     return ids.length ? { view: 'maratona', ids } : { view: 'fileira' };
   }
 
-  if (parts[0] !== 'decada' || !getDecade(parts[1])) return { view: 'fachada' };
+  const decada = getDecade(parts[1]);
+  if (parts[0] !== 'decada' || !decada) return { view: 'fachada' };
 
   const route = { view: 'saguao', decade: parts[1], year: null, genre: null, movie: null };
   for (let i = 2; i < parts.length; i += 2) {
     const key = parts[i];
     const value = parts[i + 1];
     if (value == null) break;
-    if (key === 'ano' && /^\d{4}$/.test(value)) route.year = Number(value);
+    // Ano fora da década (#/decada/80/ano/1955) é ignorado: a rota fica na década inteira.
+    if (key === 'ano' && /^\d{4}$/.test(value)) {
+      const ano = Number(value);
+      if (ano >= decada.start && ano <= decada.end) route.year = ano;
+    }
     if (key === 'genero' && getGenero(value)) route.genre = value;
     if (key === 'filme' && ID_VALIDO.test(value)) route.movie = value;
   }
