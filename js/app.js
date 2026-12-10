@@ -33,6 +33,7 @@ const estado = {
   pedidoSala: 0, // só a sessão pedida por último chega à tela
   fileira: [],
   filmeNaSala: null,
+  voltandoDe: null, // id do filme da sala de onde se voltou ao saguão, para devolver o foco ao cartaz
 };
 estado.fileira = lerFileira(armazenamento());
 
