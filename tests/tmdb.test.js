@@ -114,6 +114,16 @@ test('erros viram TmdbError com o tipo certo', async () => {
   await assert.rejects(createClient({ key: V3, fetchImpl: offline }).validate(), (e) => e.kind === 'network');
 });
 
+test('resposta que não é JSON vira TmdbError do tipo server e não entra no cache', async () => {
+  const cache = new Map();
+  const quebrado = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } });
+  await assert.rejects(
+    createClient({ key: V3, fetchImpl: quebrado, cache }).validate(),
+    (e) => e instanceof TmdbError && e.kind === 'server' && e.status === 200,
+  );
+  assert.equal(cache.size, 0);
+});
+
 test('discoverParams filtra por gênero só quando ele existe', () => {
   assert.equal(discoverParams(getDecade('80'), { genre: 'terror' }).with_genres, 27);
   assert.equal(discoverParams(getDecade('80'), { genre: 'novela' }).with_genres, undefined);

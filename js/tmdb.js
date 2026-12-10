@@ -174,7 +174,13 @@ export function createClient({ key, fetchImpl = globalThis.fetch, cache = new Ma
     if (response.status === 404) throw new TmdbError('Filme não encontrado.', { status: 404, kind: 'not-found' });
     if (response.status === 429) throw new TmdbError('Muitas sessões ao mesmo tempo. Tente de novo em instantes.', { status: 429, kind: 'rate-limit' });
     if (!response.ok) throw new TmdbError(`O TMDB respondeu ${response.status}.`, { status: response.status, kind: 'server' });
-    const data = await response.json();
+    let data;
+    try {
+      data = await response.json();
+    } catch {
+      // Corpo cortado ou que não é JSON (página de erro de um proxy, por exemplo).
+      throw new TmdbError('O TMDB mandou uma resposta ilegível.', { status: response.status, kind: 'server' });
+    }
     cache.set(cacheKey, data);
     return data;
   }
