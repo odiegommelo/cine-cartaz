@@ -125,6 +125,26 @@ svg { width: 1em; height: 1em; flex: none; }
   }
 }
 
+/* Laços infinitos só rodam na cena à vista. Cena escondida já sai do layout
+   (display: none); isto cobre o resto: a cortina de troca fechada e a sala
+   antes de projetar, quando grão, tremor e poeira estão atrás do veludo. */
+body:not([data-cena="fachada"]) .fachada .lampada,
+body:not([data-cena="saguao"]) .saguao .lampada,
+body:not([data-cena="fachada"]) .luminoso::before,
+body:not([data-cena="fachada"]) .luminoso-palavra:first-child span:nth-child(3),
+body:not([data-cena="sala"]) :is(.tela-imagens, .tela-grao),
+body:not([data-cena="sala"]) .poeira::before,
+body:not([data-cena="sala"]) .poeira::after,
+.sala:not(.projetando) :is(.tela-imagens, .tela-grao),
+.sala:not(.projetando) .poeira::before,
+.sala:not(.projetando) .poeira::after,
+body.fechando .lampada,
+body.fechando .luminoso::before,
+body.fechando .luminoso-palavra:first-child span:nth-child(3),
+body.fechando :is(.tela-imagens, .tela-grao),
+body.fechando .poeira::before,
+body.fechando .poeira::after { animation-play-state: paused; }
+
 /* ------------------------------------------------------------------ */
 /* Troca de cena: cortina que fecha e abre                              */
 /* ------------------------------------------------------------------ */
@@ -954,12 +974,28 @@ body.fechando .escuro::before, body.fechando .escuro::after { transform: none; }
 .sala.projetando .feixe { opacity: 1; }
 .poeira {
   position: absolute; inset: 0;
-  background:
-    radial-gradient(circle, rgb(255 255 255 / 0.55) 0 1px, transparent 1.5px) 0 0 / 110px 90px,
-    radial-gradient(circle, rgb(255 255 255 / 0.35) 0 1px, transparent 1.5px) 40px 30px / 160px 130px;
-  animation: poeira 26s linear infinite;
+  overflow: hidden;
 }
-@keyframes poeira { to { background-position: 60px 180px, -80px 290px; } }
+/* Duas camadas de poeira, cada uma num pseudo-elemento que desliza com transform
+   (fica no compositor, sem repintar o fundo a cada quadro). Cada camada sobra 300px
+   para todo lado; as posições de fundo compensam essa sobra (300 mod tamanho do
+   ladrilho), então os grãos nascem no mesmo lugar de antes. */
+.poeira::before, .poeira::after {
+  content: "";
+  position: absolute; inset: -300px;
+  animation: 26s linear infinite;
+  will-change: transform;
+}
+.poeira::before {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.35) 0 1px, transparent 1.5px) 20px 70px / 160px 130px;
+  animation-name: poeira-longe;
+}
+.poeira::after {
+  background: radial-gradient(circle, rgb(255 255 255 / 0.55) 0 1px, transparent 1.5px) 80px 30px / 110px 90px;
+  animation-name: poeira-perto;
+}
+@keyframes poeira-perto { to { transform: translate(60px, 180px); } }
+@keyframes poeira-longe { to { transform: translate(-80px, 290px); } }
 
 .palco {
   position: relative;
