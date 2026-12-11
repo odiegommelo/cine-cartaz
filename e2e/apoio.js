@@ -39,6 +39,11 @@ export async function simularTmdb(page) {
 
 /** Falha se o axe-core achar problema sério ou crítico de acessibilidade (WCAG A e AA). */
 export async function semErrosGraves(page, onde) {
+  // Espera os esmaecimentos de entrada terminarem: no meio do esmaecer o axe
+  // mede a cor já misturada com o fundo e acusa contraste baixo que não existe.
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
