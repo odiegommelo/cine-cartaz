@@ -24,6 +24,7 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
     <symbol id="i-dado" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.5" fill="currentColor"/></symbol>
     <symbol id="i-poltrona" viewBox="0 0 24 24"><path d="M6 11V7a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4M4 11h3v4h10v-4h3v6H4zM6 17v3M18 17v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-lupa" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15 15l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
     <symbol id="i-fechar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
   </svg>
 
@@ -81,6 +82,10 @@
                     <svg aria-hidden="true"><use href="#i-dado"/></svg>
                     Me surpreenda
                   </button>
+                  <a class="link-fileira" href="#/busca">
+                    <svg aria-hidden="true"><use href="#i-lupa"/></svg>
+                    Procurar um filme
+                  </a>
                   <a class="link-fileira" href="#/fileira" data-link-fileira>
                     <svg aria-hidden="true"><use href="#i-poltrona"/></svg>
                     <span data-rotulo-fileira>Minha fileira</span>
@@ -114,6 +119,10 @@
           Bilheteria
         </a>
         <div class="saguao-topo-acoes">
+          <a class="link-fileira" href="#/busca">
+            <svg aria-hidden="true"><use href="#i-lupa"/></svg>
+            Procurar um filme
+          </a>
           <a class="link-fileira" href="#/fileira" data-link-fileira>
             <svg aria-hidden="true"><use href="#i-poltrona"/></svg>
             <span data-rotulo-fileira>Minha fileira</span>
@@ -239,6 +248,48 @@
       <div class="fileira-acoes" data-fileira-acoes></div>
       <p class="fileira-aviso" data-fileira-aviso role="status" aria-live="polite"></p>
     </section>
+
+    <!-- BUSCA POR TÍTULO -->
+    <section class="cena fileira" id="busca" aria-labelledby="titulo-busca" hidden>
+      <header class="saguao-topo">
+        <a class="voltar" href="#/">
+          <svg aria-hidden="true"><use href="#i-seta"/></svg>
+          Bilheteria
+        </a>
+        <button class="placa-latao placa-latao--pequena" type="button" data-abrir-omdb>
+          <svg aria-hidden="true"><use href="#i-chave"/></svg>
+          <span data-rotulo-omdb>Usar chave da OMDb</span>
+        </button>
+      </header>
+
+      <div class="fileira-cabeca">
+        <p class="fileira-sobre">Arquivo de rolos</p>
+        <h2 class="fileira-titulo" id="titulo-busca" tabindex="-1">Procurar um filme</h2>
+      </div>
+
+      <form class="busca-form" role="search" data-busca-form>
+        <label class="chave-rotulo" for="busca-campo">Título do filme</label>
+        <div class="busca-linha">
+          <input class="chave-campo" id="busca-campo" name="titulo" type="search" maxlength="80" autocomplete="off" required>
+          <button class="botao-sessao" type="submit">Procurar</button>
+        </div>
+      </form>
+
+      <p class="aviso-demo" data-busca-aviso-omdb hidden>
+        <span>Sem chave, a busca olha só os 40 filmes da demonstração.</span>
+        <button class="link-latao" type="button" data-abrir-omdb>Usar minha chave da OMDb</button>
+      </p>
+      <p class="aviso-demo" data-busca-aviso-tmdb hidden>
+        <span>Para abrir a sala de um filme encontrado, ligue também a chave do TMDB.</span>
+        <button class="link-latao" type="button" data-abrir-chave>Usar minha chave do TMDB</button>
+      </p>
+
+      <div class="estado" data-busca-estado role="status" aria-live="polite"></div>
+      <ol class="parede" data-busca-cartazes aria-label="Filmes encontrados"></ol>
+      <div class="mais-wrap">
+        <button class="botao-sessao" type="button" data-busca-mais hidden>Mais resultados</button>
+      </div>
+    </section>
   </main>
 
   <footer class="creditos">
@@ -252,6 +303,7 @@
       </a>
       <span>Dados e imagens do TMDB. <span lang="en">This product uses the TMDB API but is not endorsed or certified by TMDB.</span></span>
     </p>
+    <p>Busca por título: <a href="https://www.omdbapi.com/">OMDb API</a>, conteúdo sob <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br">CC BY-NC 4.0</a>.</p>
   </footer>
 
   <dialog class="chave trailer" id="trailer" aria-labelledby="trailer-titulo">
@@ -267,8 +319,8 @@
   </dialog>
 
   <dialog class="chave" id="chave" aria-labelledby="chave-titulo">
-    <form method="dialog" class="chave-form" data-chave-form novalidate>
-      <button class="chave-fechar" type="button" data-fechar-chave aria-label="Fechar">
+    <form method="dialog" class="chave-form" novalidate>
+      <button class="chave-fechar" type="button" aria-label="Fechar">
         <svg aria-hidden="true"><use href="#i-fechar"/></svg>
       </button>
       <p class="chave-cabeca">Cabine de projeção</p>
@@ -281,11 +333,35 @@
       </ol>
       <label class="chave-rotulo" for="chave-campo">Chave ou token</label>
       <input class="chave-campo" id="chave-campo" name="chave" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="32 caracteres ou token que começa com eyJ" aria-describedby="chave-nota chave-erro">
-      <p class="chave-erro" id="chave-erro" data-chave-erro role="alert"></p>
+      <p class="chave-erro" id="chave-erro" role="alert"></p>
       <p class="chave-nota" id="chave-nota">A chave fica guardada só neste navegador e nunca vai para o código do site.</p>
       <div class="chave-acoes">
-        <button class="botao-sessao" type="submit" data-salvar-chave>Ligar o projetor</button>
+        <button class="botao-sessao" type="submit">Ligar o projetor</button>
         <button class="link-latao" type="button" data-esquecer-chave hidden>Esquecer minha chave</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="chave" id="chave-omdb" aria-labelledby="chave-omdb-titulo">
+    <form method="dialog" class="chave-form" novalidate>
+      <button class="chave-fechar" type="button" aria-label="Fechar">
+        <svg aria-hidden="true"><use href="#i-fechar"/></svg>
+      </button>
+      <p class="chave-cabeca">Arquivo de rolos</p>
+      <h2 class="chave-titulo" id="chave-omdb-titulo">Sua chave da OMDb</h2>
+      <p>Com uma chave gratuita da OMDb, a busca procura em todo o acervo dela, e não só na demonstração.</p>
+      <ol class="chave-passos">
+        <li>Peça a chave em <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" rel="noopener">omdbapi.com</a>.</li>
+        <li>Ative a chave pelo link que chega no seu e-mail.</li>
+        <li>Cole aqui embaixo.</li>
+      </ol>
+      <label class="chave-rotulo" for="chave-omdb-campo">Chave da OMDb</label>
+      <input class="chave-campo" id="chave-omdb-campo" name="chave-omdb" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="chave-omdb-nota chave-omdb-erro">
+      <p class="chave-erro" id="chave-omdb-erro" role="alert"></p>
+      <p class="chave-nota" id="chave-omdb-nota">A chave fica guardada só neste navegador, só é enviada para a OMDb e nunca vai para o código do site.</p>
+      <div class="chave-acoes">
+        <button class="botao-sessao" type="submit">Ligar a busca</button>
+        <button class="link-latao" type="button" data-esquecer-omdb hidden>Esquecer minha chave</button>
       </div>
     </form>
   </dialog>

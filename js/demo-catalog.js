@@ -110,6 +110,15 @@ export function demoMoviesFor(decadeId, year = null) {
   return DEMO_CATALOG.filter((m) => m.decade === decadeId && (year == null || m.year === Number(year)));
 }
 
+const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Busca por título na demonstração, em português ou no original, sem ligar para acentos. */
+export function buscarNaDemo(termo) {
+  const t = semAcento(String(termo ?? '').trim());
+  if (!t) return [];
+  return DEMO_CATALOG.filter((m) => semAcento(m.title).includes(t) || semAcento(m.originalTitle).includes(t));
+}
+
 export function demoMovie(id) {
   return DEMO_CATALOG.find((m) => m.id === id) ?? null;
 }
