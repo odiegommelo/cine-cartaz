@@ -3,11 +3,13 @@
 import { DECADES, getDecade, yearsOf, ticketFor, stableHash, decadaDoAno } from './decades.js';
 import { GENEROS, getGenero, filtrarPorGenero, generosPresentes } from './generos.js';
 import { lerFileira, salvarFileira, naFileira, alternarNaFileira, removerDaFileira, resumoFilme, programarMaratona, formatarDuracao, hashMaratona, sortear, FILEIRA_MAX } from './fileira.js';
-import { parseRoute, buildHash } from './routes.js';
+import { parseRoute, buildHash, hashBusca } from './routes.js';
 import { createClient, imageUrl, shortOverview, looksLikeKey, TmdbError } from './tmdb.js';
-import { DEMO_CATALOG, demoMoviesFor, demoMovie } from './demo-catalog.js';
+import { createOmdbClient, looksLikeOmdbKey } from './omdb.js';
+import { DEMO_CATALOG, demoMoviesFor, demoMovie, buscarNaDemo } from './demo-catalog.js';
 
 const KEY_STORAGE = 'cinecartaz.tmdb';
+const OMDB_STORAGE = 'cinecartaz.omdb';
 const reduzMovimento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -18,11 +20,16 @@ const cenas = {
   saguao: $('#saguao'),
   sala: $('#sala'),
   fileira: $('#fileira'),
+  busca: $('#busca'),
 };
 
 const estado = {
-  chave: lerChave(),
+  chave: lerChave(KEY_STORAGE),
   cliente: null,
+  chaveOmdb: lerChave(OMDB_STORAGE),
+  clienteOmdb: null,
+  buscaChave: null, // "matrix|api" do que está na parede da busca
+  pedidoBusca: 0,
   cena: null,
   trocaCena: 0, // só a troca de cena mais recente termina a transição
   saguaoChave: null, // "80|1984" do que está na parede
@@ -33,7 +40,7 @@ const estado = {
   pedidoSala: 0, // só a sessão pedida por último chega à tela
   fileira: [],
   filmeNaSala: null,
-  voltandoDe: null, // id do filme da sala de onde se voltou ao saguão, para devolver o foco ao cartaz
+  voltandoDe: null, // id do filme da sala de onde se voltou, para devolver o foco ao cartaz
 };
 estado.fileira = lerFileira(armazenamento());
 
@@ -45,15 +52,27 @@ function armazenamento() {
   try { return window.localStorage; } catch { return null; }
 }
 
-function lerChave() {
-  try { return localStorage.getItem(KEY_STORAGE) || ''; } catch { return ''; }
+function lerChave(nome) {
+  try { return localStorage.getItem(nome) || ''; } catch { return ''; }
+}
+
+function gravarChave(nome, valor) {
+  try {
+    if (valor) localStorage.setItem(nome, valor);
+    else localStorage.removeItem(nome);
+  } catch { /* navegador sem armazenamento: vale só nesta visita */ }
+}
+
+function salvarChaveOmdb(valor) {
+  gravarChave(OMDB_STORAGE, valor);
+  estado.chaveOmdb = valor;
+  estado.clienteOmdb = null;
+  estado.buscaChave = null;
+  atualizarRotulosChave();
 }
 
 function salvarChave(valor) {
-  try {
-    if (valor) localStorage.setItem(KEY_STORAGE, valor);
-    else localStorage.removeItem(KEY_STORAGE);
-  } catch { /* navegador sem armazenamento: vale só nesta visita */ }
+  gravarChave(KEY_STORAGE, valor);
   estado.chave = valor;
   estado.cliente = null;
   estado.saguaoChave = null;
@@ -133,6 +152,10 @@ function atualizarRotulosChave() {
   for (const r of $$('[data-rotulo-chave]')) r.textContent = ligada ? 'Chave do TMDB ligada' : 'Usar minha chave';
   for (const b of $$('.placa-latao[data-abrir-chave]')) b.toggleAttribute('data-ligada', ligada);
   $('[data-esquecer-chave]').hidden = !ligada;
+  const omdbLigada = Boolean(estado.chaveOmdb);
+  $('[data-rotulo-omdb]').textContent = omdbLigada ? 'Chave da OMDb ligada' : 'Usar chave da OMDb';
+  $('.placa-latao[data-abrir-omdb]').toggleAttribute('data-ligada', omdbLigada);
+  $('[data-esquecer-omdb]').hidden = !omdbLigada;
 }
 
 /* ------------------------------------------------------------------ */
@@ -239,7 +262,7 @@ async function mostrarSaguao(route) {
 
   if (!jaMontado) $('#titulo-saguao').focus({ preventScroll: true });
   else if (estado.voltandoDe) {
-    const alvo = $(`[data-filme-id="${CSS.escape(estado.voltandoDe)}"]`);
+    const alvo = $(`[data-filme-id="${CSS.escape(estado.voltandoDe)}"]`, cenas.saguao);
     alvo?.focus({ preventScroll: false });
     alvo?.scrollIntoView({ block: 'center' });
   }
@@ -323,7 +346,8 @@ async function carregarCartazes(decada, ano, pagina, genero = null) {
   if (pedido !== estado.pedido) return;
 
   parede.removeAttribute('aria-busy');
-  const itens = filmes.map((filme, i) => cartazItem(filme, decada, i, { year: ano, genre: genero }));
+  const itens = filmes.map((filme, i) => cartazItem(filme, i,
+    buildHash({ decade: decada.id, year: ano, genre: genero, movie: filme.id })));
   if (pagina === 1) parede.replaceChildren(...itens);
   else parede.append(...itens);
 
@@ -345,8 +369,7 @@ async function carregarCartazes(decada, ano, pagina, genero = null) {
   botaoMais.onclick = () => carregarCartazes(decada, ano, estado.pagina + 1, genero);
 }
 
-function cartazItem(filme, decada, i, filtro = {}) {
-  const href = buildHash({ decade: decada.id, year: filtro.year, genre: filtro.genre, movie: filme.id });
+function cartazItem(filme, i, href) {
   const vidro = el('div', { class: 'moldura-vidro' });
   if (filme.poster) {
     vidro.append(el('img', {
@@ -404,11 +427,122 @@ function erroComoCaixa(erro, tentarDeNovo) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Busca por título                                                     */
+/* ------------------------------------------------------------------ */
+
+const paredeBusca = $('[data-busca-cartazes]');
+const estadoBusca = $('[data-busca-estado]');
+const maisBusca = $('[data-busca-mais]');
+
+$('[data-busca-form]').addEventListener('submit', (e) => {
+  e.preventDefault();
+  location.hash = hashBusca($('#busca-campo').value);
+});
+
+async function mostrarBusca(route) {
+  const termo = route.busca;
+  const veioDeOutraCena = estado.cena !== 'busca';
+  const chaveBusca = `${termo}|${estado.chaveOmdb ? 'api' : 'demo'}`;
+  const jaMontada = estado.buscaChave === chaveBusca;
+
+  const trocou = await trocarCena('busca', async () => {
+    $('#busca-campo').value = termo;
+    document.title = `${termo ? `Busca: ${termo}` : 'Procurar um filme'} · Cine Cartaz`;
+    $('[data-busca-aviso-omdb]').hidden = Boolean(estado.chaveOmdb);
+    $('[data-busca-aviso-tmdb]').hidden = !estado.chaveOmdb || Boolean(estado.chave);
+    if (jaMontada) return;
+    estado.buscaChave = chaveBusca;
+    await carregarBusca(termo, 1);
+  });
+  if (!trocou) return;
+
+  const cartaz = jaMontada && estado.voltandoDe
+    && $(`[data-filme-id="${CSS.escape(estado.voltandoDe)}"]`, cenas.busca);
+  if (cartaz) {
+    cartaz.focus({ preventScroll: true });
+    cartaz.scrollIntoView({ block: 'center' });
+  } else if (veioDeOutraCena) {
+    $('#titulo-busca').focus({ preventScroll: true });
+  }
+  estado.voltandoDe = null;
+}
+
+async function carregarBusca(termo, pagina) {
+  const pedido = ++estado.pedidoBusca;
+  const primeira = pagina === 1;
+  if (primeira) {
+    paredeBusca.replaceChildren(...(termo ? esqueletos() : []));
+    estadoBusca.replaceChildren(...(termo ? [el('p', { class: 'estado-carregando', text: 'Procurando nos rolos…' })] : []));
+    maisBusca.hidden = true;
+    if (!termo) return;
+  }
+  maisBusca.disabled = true;
+
+  let res;
+  try {
+    if (estado.chaveOmdb) {
+      estado.clienteOmdb ??= createOmdbClient({ key: estado.chaveOmdb });
+      res = await estado.clienteOmdb.search(termo, { page: pagina });
+    } else {
+      const movies = buscarNaDemo(termo);
+      res = { page: 1, totalPages: 1, total: movies.length, movies };
+    }
+  } catch (erro) {
+    if (pedido !== estado.pedidoBusca) return;
+    if (primeira) {
+      paredeBusca.replaceChildren();
+      estado.buscaChave = null; // voltar a esta busca tenta de novo
+    }
+    maisBusca.disabled = false;
+    estadoBusca.replaceChildren(erroDaBusca(erro, () => carregarBusca(termo, pagina)));
+    return;
+  }
+  if (pedido !== estado.pedidoBusca) return;
+
+  if (primeira) paredeBusca.replaceChildren();
+  // A OMDb às vezes repete um filme de uma página para outra.
+  const naParede = new Set($$('[data-filme-id]', paredeBusca).map((a) => a.dataset.filmeId));
+  const novos = res.movies.filter((f) => !naParede.has(f.id) && naParede.add(f.id));
+  const itens = novos.map((filme, i) => cartazItem(filme, i, hashBusca(termo, filme.id)));
+  paredeBusca.append(...itens);
+
+  if (res.total) {
+    estadoBusca.replaceChildren(el('p', { text: `${res.total} ${res.total === 1 ? 'filme encontrado' : 'filmes encontrados'} para “${termo}”.` }));
+  } else {
+    estadoBusca.replaceChildren(caixaEstado('Nenhum rolo com esse título', estado.chaveOmdb
+      ? 'A OMDb guarda os títulos em inglês ou no idioma original. Tente “The Godfather” em vez de “O Poderoso Chefão”.'
+      : 'Sem a chave da OMDb, a busca olha só os 40 filmes da demonstração.'));
+  }
+
+  maisBusca.disabled = false;
+  maisBusca.hidden = res.page >= res.totalPages;
+  maisBusca.onclick = () => carregarBusca(termo, res.page + 1);
+  // O botão some na última página: o foco segue para o primeiro cartaz novo.
+  if (!primeira && maisBusca.hidden) $('a', itens[0] ?? paredeBusca)?.focus();
+}
+
+function erroDaBusca(erro, tentarDeNovo) {
+  if (erro.kind === 'too-many') {
+    return caixaEstado('Título curto demais', 'Muitos filmes combinam com essa busca. Escreva mais algumas letras.');
+  }
+  if (erro.kind === 'rate-limit') {
+    return caixaEstado('A cota de hoje acabou', `${erro.message} Tente de novo amanhã.`);
+  }
+  if (erro.kind === 'auth') {
+    return caixaEstado('A OMDb não reconheceu a chave', 'A chave salva neste navegador foi recusada.',
+      el('button', { class: 'botao-sessao', type: 'button', 'data-abrir-omdb': '', text: 'Conferir a chave' }));
+  }
+  const botao = el('button', { class: 'botao-sessao', type: 'button', text: 'Tentar de novo' });
+  botao.addEventListener('click', tentarDeNovo);
+  return caixaEstado('O projetor emperrou', 'Não foi possível buscar agora. Verifique a conexão e tente de novo.', botao);
+}
+
+/* ------------------------------------------------------------------ */
 /* Sala                                                                 */
 /* ------------------------------------------------------------------ */
 
 async function mostrarSala(route) {
-  const decada = getDecade(route.decade);
+  const decada = getDecade(route.decade); // null quando o filme vem da busca
   const sala = cenas.sala;
   const pedido = ++estado.pedidoSala;
   const atual = () => pedido === estado.pedidoSala;
@@ -416,7 +550,7 @@ async function mostrarSala(route) {
 
   const trocou = await trocarCena('sala', async () => {
     $('[data-tela-imagens]').replaceChildren();
-    $('[data-programa-decada]').textContent = decada.label;
+    $('[data-programa-decada]').textContent = decada?.label ?? '';
     $('[data-filme-titulo]').textContent = 'Apagando as luzes…';
     for (const sel of ['[data-filme-original]', '[data-filme-frase]', '[data-filme-sinopse]']) $(sel).textContent = '';
     for (const sel of ['[data-filme-meta]', '[data-filme-ficha]', '[data-filme-fotos]', '[data-ingresso]', '[data-onde-conteudo]']) $(sel).replaceChildren();
@@ -425,7 +559,9 @@ async function mostrarSala(route) {
     $('[data-guardar]').hidden = true;
     $('[data-aviso-sala]').textContent = '';
     estado.filmeNaSala = null;
-    $('[data-acender]').href = buildHash({ decade: decada.id, year: route.year, genre: route.genre });
+    $('[data-acender]').href = route.busca
+      ? hashBusca(route.busca)
+      : buildHash({ decade: decada.id, year: route.year, genre: route.genre });
   });
   if (!trocou || !atual()) return;
 
@@ -438,11 +574,11 @@ async function mostrarSala(route) {
     $('[data-filme-titulo]').textContent = erro.kind === 'not-found' ? 'Filme fora de cartaz'
       : semChave ? 'Esta sessão pede a chave do TMDB' : 'O projetor emperrou';
     $('[data-filme-sinopse]').textContent = semChave
-      ? 'Este filme vem do TMDB. Use sua chave (botão no saguão) ou volte para a sessão de demonstração.'
+      ? 'Este filme vem do TMDB. Acenda as luzes e use sua chave, ou volte para a sessão de demonstração.'
       : erro.kind === 'auth'
-      ? 'O TMDB recusou a chave salva neste navegador. Confira a chave no saguão.'
+      ? 'O TMDB recusou a chave salva neste navegador. Acenda as luzes e confira a chave.'
       : erro.kind === 'not-found'
-        ? 'Não encontramos este filme. Volte ao saguão e escolha outro cartaz.'
+        ? 'Não encontramos este filme. Acenda as luzes e escolha outro cartaz.'
         : 'Não foi possível buscar o filme agora. Acenda as luzes e tente de novo.';
     requestAnimationFrame(() => sala.classList.add('projetando'));
     $('#titulo-filme').focus({ preventScroll: true });
@@ -473,6 +609,8 @@ async function buscarFilme(id) {
 
 function preencherPrograma(filme, decada) {
   $('[data-filme-titulo]').textContent = filme.title;
+  // Filme da busca ou guardado: vale a década dele, ou o ano, se for fora das décadas da casa.
+  $('[data-programa-decada]').textContent = getDecade(decadaDoAno(filme.year))?.label ?? String(filme.year ?? decada?.label ?? '');
   $('[data-filme-original]').textContent =
     filme.originalTitle && filme.originalTitle !== filme.title ? filme.originalTitle : '';
 
@@ -506,7 +644,7 @@ function preencherPrograma(filme, decada) {
       el('span', { text: `Sessão ${t.sessao}` }),
       el('span', { text: t.valor }),
       el('span', { text: `Nº ${t.numero}` })),
-    el('p', { class: 'ingresso-grande-nota', text: `Moeda da época (${filme.year ?? decada.start}); valor ilustrativo.` }));
+    el('p', { class: 'ingresso-grande-nota', text: `Moeda da época (${filme.year ?? decada?.start ?? 1980}); valor ilustrativo.` }));
   $('[data-ingresso]').setAttribute('aria-label', `Ingresso: sala ${t.sala}, fileira ${t.fileira}, poltrona ${t.poltrona}, sessão das ${t.sessao}`);
   $('[data-ingresso]').setAttribute('role', 'img');
 }
@@ -547,7 +685,7 @@ function preencherOndeAssistir(filme) {
 }
 
 function prepararAcoesDaSala(filme, decada) {
-  estado.filmeNaSala = resumoFilme(filme, decada.id);
+  estado.filmeNaSala = resumoFilme(filme, decada?.id ?? decadaDoAno(filme.year));
   $('[data-guardar]').hidden = false;
   atualizarBotaoGuardar();
   $('[data-trailer]').hidden = !filme.trailer;
@@ -857,60 +995,91 @@ $('[data-sortear]').addEventListener('click', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* Chave do TMDB                                                        */
+/* Chaves do TMDB e da OMDb                                             */
 /* ------------------------------------------------------------------ */
 
-const dialogo = $('#chave');
-const campo = $('#chave-campo');
-const erroCampo = $('[data-chave-erro]');
+/** Liga um diálogo de chave: abrir, conferir, testar na API, salvar e esquecer. */
+function ligarDialogoDeChave({ dialogo, abrirCom, valorAtual, parece, testar, salvar, erros, rotulo }) {
+  const campo = $('.chave-campo', dialogo);
+  const erroCampo = $('.chave-erro', dialogo);
+  const botao = $('[type="submit"]', dialogo);
 
-function abrirChave() {
-  campo.value = estado.chave;
-  erroCampo.textContent = '';
-  campo.removeAttribute('aria-invalid');
-  dialogo.showModal();
-  campo.focus();
-}
-
-document.addEventListener('click', (e) => {
-  if (e.target.closest('[data-abrir-chave]')) abrirChave();
-});
-$('[data-fechar-chave]').addEventListener('click', () => dialogo.close());
-dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
-
-$('[data-chave-form]').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const valor = campo.value.trim();
-  const botao = $('[data-salvar-chave]');
-  if (!looksLikeKey(valor)) {
+  const mostrarErro = (texto) => {
     campo.setAttribute('aria-invalid', 'true');
-    erroCampo.textContent = 'Isso não parece uma chave do TMDB. A chave tem 32 letras e números; o token começa com "eyJ".';
+    erroCampo.textContent = texto;
+  };
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest(abrirCom)) return;
+    campo.value = valorAtual();
+    erroCampo.textContent = '';
+    campo.removeAttribute('aria-invalid');
+    dialogo.showModal();
     campo.focus();
-    return;
-  }
-  botao.disabled = true;
-  botao.textContent = 'Testando o projetor…';
-  erroCampo.textContent = '';
-  try {
-    await createClient({ key: valor }).validate();
-    salvarChave(valor);
+  });
+  $('.chave-fechar', dialogo).addEventListener('click', () => dialogo.close());
+  dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
+
+  $('form', dialogo).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const valor = campo.value.trim();
+    if (!parece(valor)) {
+      mostrarErro(erros.formato);
+      campo.focus();
+      return;
+    }
+    botao.disabled = true;
+    botao.textContent = 'Testando o projetor…';
+    erroCampo.textContent = '';
+    try {
+      await testar(valor);
+      salvar(valor);
+      dialogo.close();
+      rotear();
+    } catch (erro) {
+      mostrarErro(erros[erro.kind] ?? erros.outro);
+    } finally {
+      botao.disabled = false;
+      botao.textContent = rotulo;
+    }
+  });
+
+  $('.chave-acoes .link-latao', dialogo).addEventListener('click', () => {
+    salvar('');
     dialogo.close();
     rotear();
-  } catch (erro) {
-    campo.setAttribute('aria-invalid', 'true');
-    erroCampo.textContent = erro.kind === 'auth'
-      ? 'O TMDB recusou essa chave. Copie de novo em Configurações › API.'
-      : 'Não deu para falar com o TMDB agora. Confira a conexão e tente de novo.';
-  } finally {
-    botao.disabled = false;
-    botao.textContent = 'Ligar o projetor';
-  }
+  });
+}
+
+ligarDialogoDeChave({
+  dialogo: $('#chave'),
+  abrirCom: '[data-abrir-chave]',
+  valorAtual: () => estado.chave,
+  parece: looksLikeKey,
+  testar: (valor) => createClient({ key: valor }).validate(),
+  salvar: salvarChave,
+  rotulo: 'Ligar o projetor',
+  erros: {
+    formato: 'Isso não parece uma chave do TMDB. A chave tem 32 letras e números; o token começa com "eyJ".',
+    auth: 'O TMDB recusou essa chave. Copie de novo em Configurações › API.',
+    outro: 'Não deu para falar com o TMDB agora. Confira a conexão e tente de novo.',
+  },
 });
 
-$('[data-esquecer-chave]').addEventListener('click', () => {
-  salvarChave('');
-  dialogo.close();
-  rotear();
+ligarDialogoDeChave({
+  dialogo: $('#chave-omdb'),
+  abrirCom: '[data-abrir-omdb]',
+  valorAtual: () => estado.chaveOmdb,
+  parece: looksLikeOmdbKey,
+  testar: (valor) => createOmdbClient({ key: valor }).validate(),
+  salvar: salvarChaveOmdb,
+  rotulo: 'Ligar a busca',
+  erros: {
+    formato: 'Isso não parece uma chave da OMDb. Ela tem só letras e números, sem espaços.',
+    auth: 'A OMDb recusou essa chave. Confira se você já ativou a chave pelo link do e-mail.',
+    'rate-limit': 'Essa chave chegou ao limite de buscas de hoje. Tente de novo amanhã.',
+    outro: 'Não deu para falar com a OMDb agora. Confira a conexão e tente de novo.',
+  },
 });
 
 /* ------------------------------------------------------------------ */
@@ -921,13 +1090,14 @@ let rotaAnterior = null;
 
 function rotear() {
   const route = parseRoute(location.hash);
-  if (rotaAnterior?.view === 'sala' && route.view === 'saguao') estado.voltandoDe = rotaAnterior.movie;
+  if (rotaAnterior?.view === 'sala' && ['saguao', 'busca'].includes(route.view)) estado.voltandoDe = rotaAnterior.movie;
   rotaAnterior = route;
   // Sair da sala descarta o filme que ainda estava a caminho.
   if (route.view !== 'sala') estado.pedidoSala += 1;
 
   if (route.view === 'saguao') return mostrarSaguao(route);
   if (route.view === 'sala') return mostrarSala(route);
+  if (route.view === 'busca') return mostrarBusca(route);
   if (route.view === 'fileira' || route.view === 'maratona') return mostrarFileira(route);
   document.title = 'Cine Cartaz · Em cartaz por década';
   return trocarCena('fachada');

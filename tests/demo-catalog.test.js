@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEMO_CATALOG, demoMoviesFor, demoMovie } from '../js/demo-catalog.js';
+import { buscarNaDemo, DEMO_CATALOG, demoMoviesFor, demoMovie } from '../js/demo-catalog.js';
 import { DECADES, getDecade } from '../js/decades.js';
 
 test('cada década tem oito filmes, todos dentro da década', () => {
@@ -25,4 +25,10 @@ test('filtro por ano e busca por id', () => {
   assert.deepEqual(demoMoviesFor('90', 1994).map((m) => m.originalTitle).sort(), ['Forrest Gump', 'Pulp Fiction', 'The Lion King']);
   assert.equal(demoMovie('demo-70-2').title, 'Tubarão');
   assert.equal(demoMovie('nada'), null);
+});
+
+test('buscarNaDemo ignora acentos e acha pelo título original', () => {
+  assert.deepEqual(buscarNaDemo('tubarao').map((m) => m.id), ['demo-70-2']);
+  assert.deepEqual(buscarNaDemo('JAWS').map((m) => m.id), ['demo-70-2']);
+  assert.deepEqual(buscarNaDemo('  '), []);
 });

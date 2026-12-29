@@ -18,6 +18,8 @@ Escolha uma década e veja os filmes que estavam em cartaz, como se você chegas
 3. **Sala.** As luzes apagam, a cortina abre e as imagens do filme passam na tela com grão de película. Abaixo vêm o programa (sinopse, direção, elenco, nota), **onde assistir hoje** no Brasil, o **trailer** e o seu ingresso, com sala, fileira e poltrona, na moeda brasileira da época: cruzeiro, cruzado, cruzado novo, cruzeiro real ou real.
 4. **Minha fileira.** Na sala, "Guardar na minha fileira" separa o filme (até 12). A fileira vira uma **maratona** com horário de cada sessão, a partir das 19h, com 15 minutos de pipoca entre um filme e outro. "Copiar link da maratona" gera um endereço que mostra a mesma sessão para quem abrir.
 
+5. **Procurar um filme.** O arquivo de rolos busca por título e leva direto para a sala. Sem chave, procura nos 40 filmes da demonstração; com a sua chave da OMDb, no acervo dela.
+
 Tudo é uma página só, com rotas por hash (`#/decada/80/ano/1985/genero/aventura`, `#/fileira`, `#/maratona/603,550`), então o botão voltar do navegador funciona e dá para compartilhar o link de um filme ou de uma maratona.
 
 ### O que funciona sem chave
@@ -28,6 +30,7 @@ Tudo é uma página só, com rotas por hash (`#/decada/80/ano/1985/genero/aventu
 | Filtro por gênero | Só os gêneros que existem na década | Todos, direto na busca do TMDB |
 | Me surpreenda | Sorteia no catálogo de demonstração | Sorteia entre os mais vistos de uma década ao acaso |
 | Minha fileira e maratona | Sim | Sim |
+| Procurar por título | Nos 40 filmes da demonstração | Com a [chave da OMDb](#busca-por-título-omdb), no acervo dela |
 | Trailer | Não | Sim, do YouTube |
 | Onde assistir hoje | Não | Sim, no Brasil |
 
@@ -59,6 +62,14 @@ Sem chave, o site roda a **sessão de demonstração**: 40 filmes conhecidos (8 
 
 Se um dia o site precisar mostrar filmes reais sem pedir chave, o caminho seguro é um proxy pequeno (por exemplo, uma função serverless) que guarda a chave no servidor. Ficou fora por enquanto para manter o projeto 100% estático.
 
+### Busca por título: OMDb
+
+A busca usa a [OMDb API](https://www.omdbapi.com/) com `s` (título), `type=movie` e `page`. Vale a mesma regra: **a chave é de cada visitante**, fica só no `localStorage` daquele navegador e só é enviada para `www.omdbapi.com`. Nenhuma chave da OMDb entra no código nem nos commits.
+
+- A OMDb devolve o id do IMDb. Para abrir a sala, o site troca esse id pelo do TMDB (`/find/{id}`), então a sala de um filme encontrado pede também a chave do TMDB.
+- Os títulos da OMDb estão em inglês ou no idioma original.
+- Os pôsteres que a OMDb aponta não são usados: os resultados aparecem com os cartazes desenhados em CSS.
+
 ### Trailer e onde assistir
 
 - O trailer vem da lista de vídeos do TMDB. A página prefere trailer oficial em português, depois em inglês, e só aceita vídeos do YouTube.
@@ -86,7 +97,7 @@ O navegador carrega só o `js/cine-cartaz.js`, um script comum. Módulos ES (`ty
 
 São duas camadas, e as duas rodam no GitHub Actions a cada push.
 
-**Unidade.** Os módulos sem DOM (décadas, gêneros, fileira, rotas, cliente do TMDB e catálogo) e o pacote têm testes com o executor nativo do Node, sem bibliotecas:
+**Unidade.** Os módulos sem DOM (décadas, gêneros, fileira, rotas, clientes do TMDB e da OMDb e catálogo) e o pacote têm testes com o executor nativo do Node, sem bibliotecas:
 
 ```bash
 npm test   # Node 20 ou mais novo
@@ -117,6 +128,7 @@ js/generos.js         gêneros do filtro (TMDB e demonstração)
 js/fileira.js         minha fileira, horários da maratona e sorteio
 js/routes.js          rotas por hash
 js/tmdb.js            cliente do TMDB (URLs, autenticação, mapeamento, trailer, onde assistir, erros)
+js/omdb.js            cliente da OMDb (busca por título)
 js/demo-catalog.js    catálogo da sessão de demonstração
 scripts/empacotar.mjs junta os módulos no pacote
 tests/                testes de unidade em node:test
@@ -146,6 +158,7 @@ Os testes de ponta a ponta também foram escritos pela IA. O que eu fiz foi defi
 ## Créditos
 
 - Dados e imagens: [TMDB](https://www.themoviedb.org/). Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
+- Busca por título: [OMDb API](https://www.omdbapi.com/), conteúdo sob [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br).
 - Onde assistir: dados da [JustWatch](https://www.justwatch.com/br), via TMDB.
 - Trailers: YouTube, via TMDB.
 - Fontes: Limelight, Antonio, Barlow e Courier Prime (SIL Open Font License), em [`assets/fonts`](assets/fonts/LEIA-ME.md).

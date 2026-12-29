@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRoute, buildHash } from '../js/routes.js';
+import { parseRoute, buildHash, hashBusca } from '../js/routes.js';
 import { DECADES, dateRange } from '../js/decades.js';
 
 test('hash vazio ou desconhecido leva à fachada', () => {
@@ -65,4 +65,17 @@ test('todo ano aceito pela rota é um ano que dateRange aceita', () => {
       else assert.ok(ano < d.start || ano > d.end);
     }
   }
+});
+
+test('busca por título e filme aberto a partir dela', () => {
+  assert.deepEqual(parseRoute('#/busca'), { view: 'busca', busca: '' });
+  assert.equal(hashBusca('  '), '#/busca');
+  for (const termo of ['matrix', 'Fast & Furious', '50/50', 'São Paulo #1', '100%']) {
+    assert.deepEqual(parseRoute(hashBusca(termo)), { view: 'busca', busca: termo });
+    const sala = parseRoute(hashBusca(termo, 'tt0133093'));
+    assert.equal(sala.view, 'sala');
+    assert.equal(sala.movie, 'tt0133093');
+    assert.equal(sala.busca, termo);
+  }
+  assert.equal(parseRoute('#/busca/matrix/filme/<script>').view, 'busca');
 });

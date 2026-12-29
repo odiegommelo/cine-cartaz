@@ -184,3 +184,20 @@ test('details pede vídeos e onde assistir junto e mapeia os dois', async () => 
   assert.equal(movie.trailer.key, 'vKQi3bBA1y8');
   assert.deepEqual(movie.ondeAssistir.assinatura, ['Max']);
 });
+
+test('details troca o id do IMDb pelo do TMDB', async () => {
+  const caminhos = [];
+  const fetchImpl = async (u) => {
+    const url = new URL(u);
+    caminhos.push(url.pathname);
+    const achou = url.pathname.endsWith('tt0133093');
+    const json = url.pathname.includes('/find/')
+      ? { movie_results: achou ? [{ id: 603 }] : [] }
+      : { id: 603, title: 'Matrix', overview: 'x' };
+    return { ok: true, status: 200, json: async () => json };
+  };
+  const api = createClient({ key: V3, fetchImpl });
+  assert.equal((await api.details('tt0133093')).id, '603');
+  assert.deepEqual(caminhos, ['/3/find/tt0133093', '/3/movie/603']);
+  await assert.rejects(api.details('tt9999999'), { kind: 'not-found' });
+});

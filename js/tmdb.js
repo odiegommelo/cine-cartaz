@@ -185,6 +185,15 @@ export function createClient({ key, fetchImpl = globalThis.fetch, cache = new Ma
     return data;
   }
 
+  /** Id do IMDb (tt…), que vem da busca na OMDb, vira o id do TMDB. */
+  async function idDoTmdb(id) {
+    if (!/^tt\d+$/.test(id)) return id;
+    const achado = await request(`/find/${id}`, { external_source: 'imdb_id' });
+    const filme = achado.movie_results?.[0];
+    if (!filme) throw new TmdbError('Filme não encontrado.', { status: 404, kind: 'not-found' });
+    return String(filme.id);
+  }
+
   return {
     async validate() {
       await request('/authentication', {});
@@ -200,7 +209,8 @@ export function createClient({ key, fetchImpl = globalThis.fetch, cache = new Ma
       };
     },
 
-    async details(id) {
+    async details(idPedido) {
+      const id = await idDoTmdb(idPedido);
       const raw = await request(`/movie/${encodeURIComponent(id)}`, {
         language: 'pt-BR',
         append_to_response: 'images,credits,videos,watch/providers',
